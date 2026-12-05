@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { testers, consents, events } from "@/lib/db/schema";
+import { testers, consents, dayStatus, events } from "@/lib/db/schema";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
@@ -78,4 +78,27 @@ export async function completeSetup(
 
 export async function logEvent(testerId: string | null, name: string, props?: Record<string, unknown>) {
   await db.insert(events).values({ testerId, name, props });
+}
+
+export async function setTesterStatus(testerId: string, status: "active" | "paused") {
+  const [row] = await db
+    .update(testers)
+    .set({ status })
+    .where(eq(testers.id, testerId))
+    .returning();
+  return row;
+}
+
+// Permanently removes a tester and every row referencing them, atomically.
+// Each table a tester's data can live in (as of the current schema) is
+// listed here; a later build step that adds a new per-tester table (meals,
+// refills, water_logs, activities, dinner_checks, deposits,
+// survey_responses) must add a matching delete to this batch.
+export async function deleteTesterCompletely(testerId: string) {
+  await db.batch([
+    db.delete(events).where(eq(events.testerId, testerId)),
+    db.delete(dayStatus).where(eq(dayStatus.testerId, testerId)),
+    db.delete(consents).where(eq(consents.testerId, testerId)),
+    db.delete(testers).where(eq(testers.id, testerId)),
+  ]);
 }

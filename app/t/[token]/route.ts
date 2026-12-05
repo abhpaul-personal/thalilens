@@ -6,9 +6,15 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ toke
   const { token } = await params;
   const tester = await getTesterByToken(token);
 
-  if (!tester || tester.status === "paused") {
+  if (!tester) {
     const url = req.nextUrl.clone();
     url.pathname = "/link-needed";
+    return NextResponse.redirect(url);
+  }
+
+  if (tester.status === "paused") {
+    const url = req.nextUrl.clone();
+    url.pathname = "/paused";
     return NextResponse.redirect(url);
   }
 

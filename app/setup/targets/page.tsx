@@ -13,6 +13,7 @@ export default async function TargetsPage() {
   if (!token) redirect("/link-needed");
   const tester = await getTesterByToken(token);
   if (!tester || !tester.targets) redirect("/setup");
+  if (tester.status === "paused") redirect("/paused");
 
   const targets = tester.targets as {
     calories: number;

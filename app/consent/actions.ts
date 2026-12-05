@@ -9,6 +9,7 @@ export async function agreeToConsent() {
   if (!token) redirect("/link-needed");
   const tester = await getTesterByToken(token);
   if (!tester) redirect("/link-needed");
+  if (tester.status === "paused") redirect("/paused");
 
   await recordConsent(tester.id);
   await logEvent(tester.id, "consent_agreed");

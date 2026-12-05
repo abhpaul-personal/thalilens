@@ -16,6 +16,7 @@ export default async function TodayPage() {
   if (!token) redirect("/link-needed");
   const tester = await getTesterByToken(token);
   if (!tester) redirect("/link-needed");
+  if (tester.status === "paused") redirect("/paused");
   if (!tester.goal) redirect("/setup");
 
   const today = todayIST();

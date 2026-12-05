@@ -9,6 +9,7 @@ export async function submitSetup(formData: FormData) {
   if (!token) redirect("/link-needed");
   const tester = await getTesterByToken(token);
   if (!tester) redirect("/link-needed");
+  if (tester.status === "paused") redirect("/paused");
 
   const firstName = String(formData.get("firstName") || tester.firstName);
   const ageBand = String(formData.get("ageBand") || "");

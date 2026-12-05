@@ -201,7 +201,10 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 ## 5. Admin screens
 
-- **A1 Testers:** create a tester (code like T07, first name, optional age band), copy their link, reset the token, pause a tester.
+- **A1 Testers:** create a tester (code like T07, first name, optional age band), copy their link, reset the token.
+  - **Pause / Resume:** pausing keeps all the tester's data but their link shows `Your ThaliLens test is paused. Message Abhijit on WhatsApp if this is a mistake.` instead of the app. Resume undoes it immediately.
+  - **Delete:** permanently removes the tester and all their data in every table (consents, meals, refills, water, activities, day status, dinner checks, deposits, survey answers, events) in one database transaction, so nothing is left half-removed. Before deleting, shows exactly what will be removed and requires typing the tester's code (for example T07) to confirm. After deleting, the tester's link stops working and they disappear from the board and results.
+  - Pause and Delete are visually separate from Copy link and Reset link, and Delete is in `--alert` red (#B8452B) so it can't be tapped by mistake.
 - **A2 Board:** grid of testers by day by slot, with logged, missed or practice states; water and activity sent or not; report viewed or not. Filter by date.
 - **A3 Tester detail:** all meals with items, ranges, confidence, the question asked and answer, refills, corrections. `Log for this tester` lets the admin add a meal (upload photo, note), refills, water and activity on the tester's behalf; such entries are marked `logged by admin`.
 - **A4 Dinner checks:** for each check, the tester's true counts beside the estimate, and an `inside range` yes or no that the admin confirms.

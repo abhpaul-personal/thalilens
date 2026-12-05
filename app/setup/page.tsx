@@ -10,6 +10,7 @@ export default async function SetupPage() {
   if (!token) redirect("/link-needed");
   const tester = await getTesterByToken(token);
   if (!tester) redirect("/link-needed");
+  if (tester.status === "paused") redirect("/paused");
 
   return (
     <Screen>

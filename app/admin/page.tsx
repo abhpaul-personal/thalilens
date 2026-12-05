@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { TesterLinkCell } from "@/components/admin/TesterLinkCell";
+import { TesterDangerActions } from "@/components/admin/TesterDangerActions";
 import { createTesterAction } from "./actions";
 
 export default async function AdminPage() {
@@ -60,6 +61,7 @@ export default async function AdminPage() {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Link</th>
+                <th className="px-4 py-3">Manage</th>
               </tr>
             </thead>
             <tbody>
@@ -71,11 +73,19 @@ export default async function AdminPage() {
                   <td className="px-4 py-3">
                     <TesterLinkCell testerId={t.id} initialToken={t.token} />
                   </td>
+                  <td className="px-4 py-3">
+                    <TesterDangerActions
+                      testerId={t.id}
+                      code={t.code}
+                      firstName={t.firstName}
+                      status={t.status}
+                    />
+                  </td>
                 </tr>
               ))}
               {testers.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="px-4 py-6 text-center text-ink-2">
+                  <td colSpan={5} className="px-4 py-6 text-center text-ink-2">
                     No testers yet.
                   </td>
                 </tr>
