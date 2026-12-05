@@ -1,0 +1,46 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #fbf7ef;
+  --card: #ffffff;
+  --line: #efe8d8;
+  --ink: #1e2b24;
+  --ink-2: #4a5650;
+  --label: #6b5a2e;
+  --green: #1f5c4a;
+  --green-tint: #e6f0ec;
+  --amber: #f2b630;
+  --amber-tint: #fbebc0;
+  --water: #7fb4c9;
+  --activity: #8fb3a5;
+  --alert: #b8452b;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-label: var(--label);
+  --color-green: var(--green);
+  --color-green-tint: var(--green-tint);
+  --color-amber: var(--amber);
+  --color-amber-tint: var(--amber-tint);
+  --color-water: var(--water);
+  --color-activity: var(--activity);
+  --color-alert: var(--alert);
+  --font-sans: var(--font-inter);
+}
+
+html,
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+body {
+  font-family: var(--font-inter), system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.4;
+}

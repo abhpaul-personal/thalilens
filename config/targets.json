@@ -1,0 +1,20 @@
+{
+  "_note": "Placeholder daily targets, loosely based on ICMR-NIN 2020 RDA for sedentary-to-moderately-active Indian adults. These are a starting point for the alpha and can be edited here any time without a code change.",
+  "source_line": "Based on ICMR-NIN guidance for Indians. Your targets can be changed by the ThaliLens team.",
+  "safe_floor": {
+    "calories": 1400,
+    "protein_g": 40,
+    "fibre_g": 20,
+    "water_ml": 1500
+  },
+  "base": {
+    "woman": { "calories": 1900, "protein_g": 50, "fibre_g": 28, "water_ml": 2000 },
+    "man": { "calories": 2250, "protein_g": 60, "fibre_g": 30, "water_ml": 2500 },
+    "prefer not to say": { "calories": 2075, "protein_g": 55, "fibre_g": 29, "water_ml": 2250 }
+  },
+  "goal_adjustment": {
+    "Eat better": { "calories": 0, "protein_g": 0, "fibre_g": 0, "water_ml": 0 },
+    "Lose a little": { "calories": -300, "protein_g": 5, "fibre_g": 2, "water_ml": 0 },
+    "Build strength": { "calories": 200, "protein_g": 20, "fibre_g": 0, "water_ml": 0 }
+  }
+}
