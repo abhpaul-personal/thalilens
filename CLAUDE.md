@@ -10,3 +10,5 @@ Rules:
 - Follow the look and feel in SPEC.md section 3b and the reference images in design/. Do not fall back to a default template look.
 - Keep secrets in environment variables, never in code or git.
 - If something in SPEC.md is unclear or conflicts, ask me instead of guessing.
+- Every new table that stores tester data must have a tester_id column and must be added to the tester delete batch in lib/data.ts in the same step it is created.
+- Run `npm test` at the end of every build step. It includes a schema-driven test that writes to every table with a tester_id column and confirms deleting a tester leaves no row behind anywhere.
