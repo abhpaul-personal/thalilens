@@ -14,9 +14,9 @@ export async function createTesterAction(formData: FormData) {
   revalidatePath("/admin");
 }
 
-export async function resetTokenAction(formData: FormData) {
-  const testerId = String(formData.get("testerId") || "");
-  if (!testerId) return;
-  await resetTesterToken(testerId);
+export async function resetTokenAction(testerId: string) {
+  if (!testerId) return null;
+  const updated = await resetTesterToken(testerId);
   revalidatePath("/admin");
+  return updated ? { token: updated.token } : null;
 }

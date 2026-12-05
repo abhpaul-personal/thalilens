@@ -9,8 +9,10 @@ export default function LinkNeeded() {
           You need your personal link
         </h1>
         <p className="text-[15px] text-ink-2">
-          Open ThaliLens using the link the ThaliLens team sent you — it looks
-          like <code className="text-[13px]">/t/your-token</code>.
+          Open ThaliLens with the personal link the ThaliLens team sent you.
+          It looks like{" "}
+          <code className="text-[13px]">thalilens-alpha.vercel.app/t/</code>{" "}
+          followed by a code.
         </p>
       </Card>
     </Screen>

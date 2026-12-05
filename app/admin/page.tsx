@@ -4,8 +4,8 @@ export const dynamic = "force-dynamic";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { CopyLinkButton } from "@/components/CopyLinkButton";
-import { createTesterAction, resetTokenAction } from "./actions";
+import { TesterLinkCell } from "@/components/admin/TesterLinkCell";
+import { createTesterAction } from "./actions";
 
 export default async function AdminPage() {
   const testers = await listTesters();
@@ -60,7 +60,6 @@ export default async function AdminPage() {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Link</th>
-                <th className="px-4 py-3" />
               </tr>
             </thead>
             <tbody>
@@ -70,24 +69,13 @@ export default async function AdminPage() {
                   <td className="px-4 py-3">{t.firstName}</td>
                   <td className="px-4 py-3 text-ink-2">{t.status}</td>
                   <td className="px-4 py-3">
-                    <CopyLinkButton token={t.token} />
-                  </td>
-                  <td className="px-4 py-3">
-                    <form action={resetTokenAction}>
-                      <input type="hidden" name="testerId" value={t.id} />
-                      <button
-                        type="submit"
-                        className="text-[13px] text-ink-2 underline"
-                      >
-                        Reset link
-                      </button>
-                    </form>
+                    <TesterLinkCell testerId={t.id} initialToken={t.token} />
                   </td>
                 </tr>
               ))}
               {testers.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-ink-2">
+                  <td colSpan={4} className="px-4 py-6 text-center text-ink-2">
                     No testers yet.
                   </td>
                 </tr>
