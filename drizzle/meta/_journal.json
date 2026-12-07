@@ -29,6 +29,13 @@
       "when": 1796627823345,
       "tag": "0004_lazy_clint_barton",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796631448112,
+      "tag": "0005_strong_inhumans",
+      "breakpoints": true
     }
   ]
 }

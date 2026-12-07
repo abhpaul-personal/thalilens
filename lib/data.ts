@@ -1,6 +1,16 @@
 import { db } from "@/lib/db";
-import { testers, consents, dayStatus, events, meals, refills, activities } from "@/lib/db/schema";
-import { eq, and } from "drizzle-orm";
+import {
+  testers,
+  consents,
+  dayStatus,
+  events,
+  meals,
+  refills,
+  activities,
+  spotChecks,
+  digestLog,
+} from "@/lib/db/schema";
+import { eq, and, gte, lte, lt, desc } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
 import type { MealEstimate } from "@/lib/ai/estimate";
@@ -103,6 +113,7 @@ export async function setTesterStatus(testerId: string, status: "active" | "paus
 export async function deleteTesterCompletely(testerId: string) {
   await db.batch([
     db.delete(events).where(eq(events.testerId, testerId)),
+    db.delete(spotChecks).where(eq(spotChecks.testerId, testerId)),
     db.delete(refills).where(eq(refills.testerId, testerId)),
     db.delete(activities).where(eq(activities.testerId, testerId)),
     db.delete(meals).where(eq(meals.testerId, testerId)),
@@ -117,6 +128,24 @@ export async function listMealsForDate(testerId: string, date: string) {
     .select()
     .from(meals)
     .where(and(eq(meals.testerId, testerId), eq(meals.date, date)));
+}
+
+// Used by the nightly digest to compute "on track for 5 of 7 photo days"
+// across the whole test so far, and by A6 later.
+export async function listMealsForDateRange(testerId: string, fromDate: string, toDate: string) {
+  return db
+    .select()
+    .from(meals)
+    .where(and(eq(meals.testerId, testerId), gte(meals.date, fromDate), lte(meals.date, toDate)));
+}
+
+// A3 tester detail shows every meal a tester has ever logged, newest first.
+export async function listAllMealsForTester(testerId: string) {
+  return db
+    .select()
+    .from(meals)
+    .where(eq(meals.testerId, testerId))
+    .orderBy(desc(meals.openedAt));
 }
 
 export async function createMeal(params: {
@@ -209,6 +238,7 @@ export async function addRefillToMeal(params: {
   before: MealEstimate;
   after: MealEstimate;
   isLate: boolean;
+  loggedBy?: string;
 }) {
   const { before, after } = params;
   const [refillRow, mealRow] = await db.batch([
@@ -225,6 +255,7 @@ export async function addRefillToMeal(params: {
         kcalHighAfter: after.calories_range[1],
         kcalBestAfter: after.calories_best,
         isLate: params.isLate,
+        loggedBy: params.loggedBy ?? "tester",
       })
       .returning(),
     db
@@ -314,6 +345,7 @@ export async function addActivity(params: {
   steps?: number | null;
   kcalBurned: number;
   isRough: boolean;
+  loggedBy?: string;
 }) {
   const [activityRow] = await db
     .insert(activities)
@@ -326,6 +358,7 @@ export async function addActivity(params: {
       steps: params.steps ?? null,
       kcalBurned: params.kcalBurned,
       isRough: params.isRough,
+      loggedBy: params.loggedBy ?? "tester",
     })
     .returning();
   await getOrCreateDayStatus(params.testerId, params.date);
@@ -334,4 +367,65 @@ export async function addActivity(params: {
     .set({ activityNotSent: false })
     .where(and(eq(dayStatus.testerId, params.testerId), eq(dayStatus.date, params.date)));
   return activityRow;
+}
+
+export async function markDayFinished(testerId: string, date: string) {
+  await getOrCreateDayStatus(testerId, date);
+  await db
+    .update(dayStatus)
+    .set({ finishedEarly: true })
+    .where(and(eq(dayStatus.testerId, testerId), eq(dayStatus.date, date)));
+}
+
+export async function markReportViewed(testerId: string, date: string) {
+  const day = await getOrCreateDayStatus(testerId, date);
+  if (day.reportViewedAt) return;
+  await db
+    .update(dayStatus)
+    .set({ reportViewedAt: new Date() })
+    .where(eq(dayStatus.id, day.id));
+}
+
+export async function createSpotCheck(params: {
+  testerId: string;
+  mealId: string;
+  referenceKcal: number;
+  source: string;
+}) {
+  const [row] = await db
+    .insert(spotChecks)
+    .values({
+      testerId: params.testerId,
+      mealId: params.mealId,
+      referenceKcal: params.referenceKcal,
+      source: params.source,
+    })
+    .returning();
+  return row;
+}
+
+export async function listSpotChecksForTester(testerId: string) {
+  return db.select().from(spotChecks).where(eq(spotChecks.testerId, testerId));
+}
+
+export async function getDigestLogForDate(date: string) {
+  const [row] = await db.select().from(digestLog).where(eq(digestLog.date, date));
+  return row ?? null;
+}
+
+export async function markDigestSent(date: string, status: string) {
+  await db.insert(digestLog).values({ date, status }).onConflictDoNothing();
+}
+
+// Used by the "no activity for 2 days" tip and the digest's quiet-testers
+// nudge list; filtering events.at by an IST calendar day needs a UTC range
+// since the column is a plain timestamptz.
+export async function listEventsByNameOnDate(
+  name: string,
+  range: { start: Date; end: Date }
+) {
+  return db
+    .select()
+    .from(events)
+    .where(and(eq(events.name, name), gte(events.at, range.start), lt(events.at, range.end)));
 }

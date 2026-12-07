@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { getTesterToken } from "@/lib/auth";
-import { getTesterByToken, adjustWater, addActivity, logEvent } from "@/lib/data";
+import { getTesterByToken, adjustWater, addActivity, markDayFinished, logEvent } from "@/lib/data";
 import { todayIST } from "@/lib/date";
 import { computeCaloriesBurned } from "@/lib/met";
 
@@ -52,4 +52,12 @@ export async function addActivityAction(params: {
   });
   await logEvent(tester.id, "activity_logged", { type: params.type, minutes: params.minutes });
   return { activity };
+}
+
+export async function finishDayAction() {
+  const tester = await requireActiveTester();
+  const date = todayIST();
+  await markDayFinished(tester.id, date);
+  await logEvent(tester.id, "day_finished", { date });
+  return { ok: true as const };
 }

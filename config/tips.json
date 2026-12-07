@@ -1,0 +1,9 @@
+{
+  "_note": "Tip wording for T7's 'For tomorrow' section (SPEC.md). Which rules can fire is decided in lib/report.ts; only the wording here is editable without a code change.",
+  "low_protein": "Protein was a bit low today — try adding a katori of dal, curd, paneer or an egg to one meal tomorrow.",
+  "low_fibre": "Fibre was a bit low today — a fruit and a katori of salad or sabzi would help tomorrow.",
+  "low_water": "Water was a bit low today — try two more glasses tomorrow, earlier in the day.",
+  "no_activity_2_days": "No activity logged for two days — a 20-minute walk after a meal would be a good start.",
+  "over_calories": "Calories were a bit over target today — try one roti or one serving less at your biggest meal tomorrow, with extra salad.",
+  "all_targets_met": "Great day — you met all your targets. Keep it up tomorrow."
+}

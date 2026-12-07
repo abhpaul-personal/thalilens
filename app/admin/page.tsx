@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { listTesters } from "@/lib/data";
-import { todayIST } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 import { Card } from "@/components/ui/Card";
@@ -12,14 +11,23 @@ import { createTesterAction } from "./actions";
 
 export default async function AdminPage() {
   const testers = await listTesters();
-  const today = todayIST();
 
   return (
     <main className="min-h-screen bg-bg">
       <div className="max-w-3xl mx-auto px-6 py-8 flex flex-col gap-6">
-        <div>
-          <Label>Admin</Label>
-          <h1 className="text-[26px] font-bold tracking-[-0.5px]">Testers</h1>
+        <div className="flex items-center justify-between">
+          <div>
+            <Label>Admin</Label>
+            <h1 className="text-[26px] font-bold tracking-[-0.5px]">Testers</h1>
+          </div>
+          <div className="flex gap-4">
+            <Link href="/admin/board" className="text-[13px] text-green font-semibold underline">
+              Board
+            </Link>
+            <Link href="/admin/reports" className="text-[13px] text-green font-semibold underline">
+              Reports
+            </Link>
+          </div>
         </div>
 
         <Card>
@@ -64,7 +72,7 @@ export default async function AdminPage() {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Link</th>
-                <th className="px-4 py-3">Debug</th>
+                <th className="px-4 py-3">Detail</th>
                 <th className="px-4 py-3">Manage</th>
               </tr>
             </thead>
@@ -79,10 +87,10 @@ export default async function AdminPage() {
                   </td>
                   <td className="px-4 py-3">
                     <Link
-                      href={`/admin/debug/${t.code}/${today}`}
+                      href={`/admin/testers/${t.code}`}
                       className="text-[13px] text-green font-semibold underline"
                     >
-                      Today
+                      Detail
                     </Link>
                   </td>
                   <td className="px-4 py-3">

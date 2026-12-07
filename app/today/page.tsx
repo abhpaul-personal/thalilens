@@ -16,6 +16,8 @@ import { AlphaBadge } from "@/components/ui/AlphaBadge";
 import { MealSlotCard } from "@/components/MealSlotCard";
 import { WaterCard } from "@/components/WaterCard";
 import { ActivityCard } from "@/components/ActivityCard";
+import { FinishDayButton } from "@/components/FinishDayButton";
+import Link from "next/link";
 
 export default async function TodayPage() {
   const token = await getTesterToken();
@@ -85,8 +87,14 @@ export default async function TodayPage() {
       />
 
       <Card>
-        <Label className="mb-1">Report</Label>
-        <p className="text-[15px] text-ink-2">Your report is ready at 9:30 PM</p>
+        <div className="flex items-center justify-between mb-1">
+          <Label>Report</Label>
+          <FinishDayButton />
+        </div>
+        <p className="text-[15px] text-ink-2 mb-2">Your report is ready at 9:30 PM.</p>
+        <Link href="/report" className="text-[15px] text-green font-semibold underline">
+          View report
+        </Link>
       </Card>
     </Screen>
   );

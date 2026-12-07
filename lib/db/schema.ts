@@ -113,6 +113,7 @@ export const refills = pgTable("refills", {
   kcalHighAfter: integer("kcal_high_after").notNull(),
   kcalBestAfter: integer("kcal_best_after").notNull(),
   isLate: boolean("is_late").notNull().default(false),
+  loggedBy: text("logged_by").notNull().default("tester"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -128,5 +129,31 @@ export const activities = pgTable("activities", {
   steps: integer("steps"),
   kcalBurned: real("kcal_burned").notNull(),
   isRough: boolean("is_rough").notNull().default(false),
+  loggedBy: text("logged_by").notNull().default("tester"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Admin enters a known-reference calorie figure against a meal's estimate
+// (B4 item 6) so accuracy can be checked against both the original
+// initial_estimate and the current, possibly-refilled estimate.
+export const spotChecks = pgTable("spot_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  testerId: uuid("tester_id")
+    .notNull()
+    .references(() => testers.id),
+  mealId: uuid("meal_id")
+    .notNull()
+    .references(() => meals.id),
+  referenceKcal: integer("reference_kcal").notNull(),
+  source: text("source").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Not tester-scoped (one row per calendar date, across all testers), so it
+// is intentionally NOT part of the tester delete batch in lib/data.ts.
+export const digestLog = pgTable("digest_log", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  date: date("date").notNull().unique(),
+  sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  status: text("status").notNull(),
 });

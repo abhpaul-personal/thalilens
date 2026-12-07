@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getTesterToken } from "@/lib/auth";
-import { getTesterByToken } from "@/lib/data";
+import { getTesterByToken, logEvent } from "@/lib/data";
 import { estimateMeal, estimateMealFromDescription, EstimateError } from "@/lib/ai/estimate";
 
 export async function POST(req: NextRequest) {
@@ -34,6 +34,10 @@ export async function POST(req: NextRequest) {
       err instanceof EstimateError
         ? err.friendlyMessage
         : "Something went wrong. Please try again.";
+    // Surfaced in the nightly digest's "Problems" section (B4 A8).
+    await logEvent(tester.id, "estimate_failed", {
+      mode: body.imageBase64 ? "photo" : "described",
+    });
     return NextResponse.json({ error: message }, { status: 502 });
   }
 }

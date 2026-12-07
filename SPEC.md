@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.6, 7 December 2026 (adds B3: T5 refills with a kept initial_estimate and admin-gated time-override testing aid, T6 water and activity, and a temporary admin debug page ahead of A3). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.7, 7 December 2026 (adds B4: T7 daily report and tips with an admin-gated 21:30 override, A2 board, A3 tester detail with log-for-tester and spot checks, replacing the temporary admin debug page, A7 tester reports, A8 nightly digest via Vercel Cron and Resend with a non-logging test-send button). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { Resend } from "resend";
 import {
   createTester,
   resetTesterToken,
@@ -8,6 +9,7 @@ import {
   setTesterStatus,
   deleteTesterCompletely,
 } from "@/lib/data";
+import { buildDigest } from "@/lib/digest";
 
 export async function createTesterAction(formData: FormData) {
   const code = String(formData.get("code") || "").trim();
@@ -48,5 +50,26 @@ export async function deleteTesterAction(testerId: string, confirmCode: string) 
   }
   await deleteTesterCompletely(testerId);
   revalidatePath("/admin");
+  return { ok: true as const };
+}
+
+// Deliberately does NOT write to digest_log, so a test send can never block
+// the real nightly send for the same date. Always goes to DIGEST_TO only,
+// never any other address, and the subject is marked TEST so it can't be
+// mistaken for the real nightly digest.
+export async function sendTestDigestAction(date: string) {
+  const digestTo = process.env.DIGEST_TO;
+  if (!digestTo) return { error: "DIGEST_TO is not set." };
+
+  const digest = await buildDigest(date);
+  const resend = new Resend(process.env.RESEND_API_KEY);
+  const { error } = await resend.emails.send({
+    from: "ThaliLens Alpha <onboarding@resend.dev>",
+    to: digestTo,
+    subject: `TEST: ${digest.subject}`,
+    html: digest.html,
+  });
+
+  if (error) return { error: String(error) };
   return { ok: true as const };
 }
