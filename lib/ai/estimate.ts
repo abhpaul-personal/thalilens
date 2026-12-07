@@ -121,6 +121,13 @@ async function callModel(
       lastError = err;
       if (err instanceof EstimateError) throw err;
       // Retry once on invalid/unparseable JSON; otherwise fall through to throw below.
+      console.error(
+        `[estimate] attempt ${attempt + 1} failed:`,
+        err instanceof Error ? err.message : err,
+        err && typeof err === "object" && "status" in err
+          ? `status=${(err as { status?: unknown }).status}`
+          : ""
+      );
     }
   }
 
