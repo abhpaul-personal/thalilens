@@ -1,16 +1,49 @@
+import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 
-export function MealSlotCard({ slotLabel }: { slotLabel: string }) {
+type SlotMeal = { kcalLow: number; kcalHigh: number };
+
+export function MealSlotCard({
+  slotLabel,
+  slotSlug,
+  meals,
+}: {
+  slotLabel: string;
+  slotSlug: string;
+  meals: SlotMeal[];
+}) {
+  if (meals.length === 0) {
+    return (
+      <Card className="flex items-center justify-between">
+        <Label>{slotLabel}</Label>
+        <Link
+          href={`/log/${slotSlug}`}
+          className="rounded-full bg-green-tint text-green font-semibold text-[15px] px-4 py-2"
+        >
+          + Snap
+        </Link>
+      </Card>
+    );
+  }
+
+  const low = meals.reduce((sum, m) => sum + m.kcalLow, 0);
+  const high = meals.reduce((sum, m) => sum + m.kcalHigh, 0);
+
   return (
     <Card className="flex items-center justify-between">
-      <Label>{slotLabel}</Label>
-      <button
-        type="button"
-        className="rounded-full bg-green-tint text-green font-semibold text-[15px] px-4 py-2"
+      <div>
+        <Label>{slotLabel}</Label>
+        <p className="text-[17px] font-semibold text-green mt-1">
+          {low} to {high} kcal
+        </p>
+      </div>
+      <Link
+        href={`/log/${slotSlug}`}
+        className="text-[13px] text-green font-semibold underline"
       >
-        + Snap
-      </button>
+        + Add
+      </Link>
     </Card>
   );
 }

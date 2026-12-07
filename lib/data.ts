@@ -1,8 +1,9 @@
 import { db } from "@/lib/db";
-import { testers, consents, dayStatus, events } from "@/lib/db/schema";
-import { eq } from "drizzle-orm";
+import { testers, consents, dayStatus, events, meals } from "@/lib/db/schema";
+import { eq, and } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
+import type { MealEstimate } from "@/lib/ai/estimate";
 
 export const CONSENT_TEXT_VERSION = "v1-2026-12-05";
 
@@ -91,14 +92,73 @@ export async function setTesterStatus(testerId: string, status: "active" | "paus
 
 // Permanently removes a tester and every row referencing them, atomically.
 // Each table a tester's data can live in (as of the current schema) is
-// listed here; a later build step that adds a new per-tester table (meals,
-// refills, water_logs, activities, dinner_checks, deposits,
+// listed here; a later build step that adds a new per-tester table
+// (refills, water_logs, activities, dinner_checks, deposits,
 // survey_responses) must add a matching delete to this batch.
 export async function deleteTesterCompletely(testerId: string) {
   await db.batch([
     db.delete(events).where(eq(events.testerId, testerId)),
+    db.delete(meals).where(eq(meals.testerId, testerId)),
     db.delete(dayStatus).where(eq(dayStatus.testerId, testerId)),
     db.delete(consents).where(eq(consents.testerId, testerId)),
     db.delete(testers).where(eq(testers.id, testerId)),
   ]);
+}
+
+export async function listMealsForDate(testerId: string, date: string) {
+  return db
+    .select()
+    .from(meals)
+    .where(and(eq(meals.testerId, testerId), eq(meals.date, date)));
+}
+
+export async function createMeal(params: {
+  testerId: string;
+  date: string;
+  slot: string;
+  estimate: MealEstimate;
+  answer?: string | null;
+  pickedOption?: string | null;
+  isPractice: boolean;
+  loggedBy?: string;
+}) {
+  const { estimate } = params;
+  const [row] = await db
+    .insert(meals)
+    .values({
+      testerId: params.testerId,
+      date: params.date,
+      slot: params.slot,
+      items: estimate.items,
+      kcalLow: estimate.calories_range[0],
+      kcalHigh: estimate.calories_range[1],
+      kcalBest: estimate.calories_best,
+      proteinLow: estimate.protein_g_range[0],
+      proteinHigh: estimate.protein_g_range[1],
+      carbsLow: estimate.carbs_g_range[0],
+      carbsHigh: estimate.carbs_g_range[1],
+      fibreLow: estimate.fibre_g_range[0],
+      fibreHigh: estimate.fibre_g_range[1],
+      confidence: estimate.confidence,
+      confidenceReasons: estimate.confidence_reasons,
+      question: estimate.question,
+      answer: params.answer ?? null,
+      pickedOption: params.pickedOption ?? null,
+      isPractice: params.isPractice,
+      loggedBy: params.loggedBy ?? "tester",
+    })
+    .returning();
+  return row;
+}
+
+export async function correctMealItems(
+  mealId: string,
+  items: { name: string; portion: string; cooking?: string }[]
+) {
+  const [row] = await db
+    .update(meals)
+    .set({ items, corrected: true })
+    .where(eq(meals.id, mealId))
+    .returning();
+  return row;
 }

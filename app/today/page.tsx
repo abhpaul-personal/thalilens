@@ -1,15 +1,14 @@
 import { redirect } from "next/navigation";
 import { getTesterToken } from "@/lib/auth";
-import { getTesterByToken } from "@/lib/data";
+import { getTesterByToken, listMealsForDate } from "@/lib/data";
 import { todayIST, dayOfTest, isBeforeTestStart, testStartDate } from "@/lib/date";
 import { formatLongDate } from "@/lib/format";
+import { SLOTS } from "@/lib/slots";
 import { Screen } from "@/components/ui/Screen";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { AlphaBadge } from "@/components/ui/AlphaBadge";
 import { MealSlotCard } from "@/components/MealSlotCard";
-
-const SLOTS = ["Breakfast", "Lunch", "Evening snack", "Dinner", "Drinks"];
 
 export default async function TodayPage() {
   const token = await getTesterToken();
@@ -22,6 +21,7 @@ export default async function TodayPage() {
   const today = todayIST();
   const day = dayOfTest(today);
   const beforeStart = isBeforeTestStart(today);
+  const meals = await listMealsForDate(tester.id, today);
 
   return (
     <Screen>
@@ -49,7 +49,12 @@ export default async function TodayPage() {
 
       <div className="flex flex-col gap-3">
         {SLOTS.map((slot) => (
-          <MealSlotCard key={slot} slotLabel={slot} />
+          <MealSlotCard
+            key={slot.slug}
+            slotLabel={slot.label}
+            slotSlug={slot.slug}
+            meals={meals.filter((m) => m.slot === slot.slug)}
+          />
         ))}
       </div>
 

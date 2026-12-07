@@ -8,6 +8,13 @@
       "when": 1796453106127,
       "tag": "0000_minor_mantis",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796622184534,
+      "tag": "0001_cooing_krista_starr",
+      "breakpoints": true
     }
   ]
 }
