@@ -41,8 +41,26 @@ const MODEL_ID = process.env.MODEL_ID || "claude-haiku-5-5";
 const TIMEOUT_MS = 25_000;
 
 // SPEC.md section 7, used verbatim.
-const MEAL_PHOTO_SYSTEM_PROMPT =
+const MEAL_PHOTO_PROMPT_TEXT =
   "You are a nutrition estimator for Indian home food. Look at this meal photo and the tester's note. List each food item with your best guess of the dish, the portion (katori, number of rotis, pieces or grams) and how it was likely cooked. For the whole plate, give calories as a low to high range and a best estimate, and grams of protein, carbohydrates and fibre, each as a range. Use values from the Indian Food Composition Tables (IFCT 2017) where possible. Give a confidence score from 0 to 1 based on visible factors only: whether each dish is recognisable, whether there is a reference for portion size, how much hidden oil or ghee is likely, and whether dishes are mixed. List what lowers confidence. If confidence is below 0.85, write the one question that would most improve the estimate, with 2 to 4 short answer options. If confidence is below 0.60, also give your top three guesses for the main dish. Reply only with JSON in the given schema.";
+
+// SPEC.md section 8, the schema the prose above refers to as "the given
+// schema" — it has to be given to the model, not just described, or every
+// response comes back with the model's own invented key names.
+const MEAL_ESTIMATE_JSON_SCHEMA = `{
+  "items": [{"name": "dal tadka", "portion": "1 katori", "cooking": "tempered with ghee"}],
+  "calories_range": [540, 660],
+  "calories_best": 600,
+  "protein_g_range": [18, 22],
+  "carbs_g_range": [85, 100],
+  "fibre_g_range": [9, 12],
+  "confidence": 0.78,
+  "confidence_reasons": ["oil level not visible"],
+  "question": {"text": "How much oil went in?", "options": ["Low", "Normal", "High"]},
+  "top_guesses": null
+}`;
+
+const MEAL_PHOTO_SYSTEM_PROMPT = `${MEAL_PHOTO_PROMPT_TEXT}\n\nReply with JSON matching exactly this shape (same keys, same nesting, no extra keys):\n${MEAL_ESTIMATE_JSON_SCHEMA}`;
 
 function refillPrompt(currentEstimate: MealEstimate, refillText: string): string {
   return `This is a refill for the same meal. Current estimate: ${JSON.stringify(
