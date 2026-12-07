@@ -85,6 +85,7 @@ export function SnapFlow({
       const { id } = await logMealAction({
         slot,
         date,
+        entryType: inputMode === "photo" ? "photo" : "described",
         estimate: finalEstimate,
         answer,
         pickedOption,

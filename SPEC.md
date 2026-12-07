@@ -1,12 +1,12 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.4, 5 December 2026 (adds the look and feel section 3b, A7 tester reports and A8 nightly digest email). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.5, 7 December 2026 (adds T4's "describe it instead" no-photo path and the `entry_type` split in the pass mark, results and digest). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
 ThaliLens Alpha is a mobile-first web app, opened from a personal link, used by 12 to 15 adult testers for a 7-day test from Friday 11 to Thursday 17 December 2026, with a survey on Friday 18 December. It is not the real app. It exists to answer four questions:
 
-1. Do people keep logging meals for a week? Pass mark: at least 60% of testers log photos on 5 of 7 days.
+1. Do people keep logging meals for a week? Pass mark: at least 60% of testers log photos on 5 of 7 days. This pass mark counts photo entries only (see T4's "describe it instead" path and each meal's `entry_type`); results and the nightly digest show a separate line for described-entry days per tester, not folded into this count.
 2. Does one photo plus refills hold up for Indian meals served in rounds? Pass mark: on the dinner checks, the true value falls inside the estimated range for at least 60% of meals with refills.
 3. Which meal slot drops off first? Pass mark: no slot logged on fewer than 40% of tester-days by day 7.
 4. Will people really pay? Pass mark: at least 20% of testers pay a refundable ₹99 founding deposit.
@@ -139,8 +139,9 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Before 11 December: a banner `The test starts on Friday 11 December. You can try a photo now to get used to it.` Entries before the start date are marked as practice and excluded from results.
 
 ### T4 Snap and estimate
-- Choose slot (preselected from the card tapped), then open the camera with a file input (`accept="image/*" capture="environment"`), also allowing a pick from the gallery.
+- Choose slot (preselected from the card tapped), then open the camera with a file input (`accept="image/*" capture="environment"`), also allowing a pick from the gallery (a separate control with no `capture` attribute, so mobile browsers offer the photo library rather than forcing the camera).
 - Optional note field: `Anything the photo can't show? For example, cooked in ghee.`
+- `Can't take a photo? Describe it instead`: for a meal that can't be photographed (already finished, a drink, etc.), a typed description replaces the photo and goes through the same confidence routing below, using a text-only model call. Each meal stores an `entry_type` of `photo` or `described`; described entries show on Today exactly like photo entries, with no visual difference.
 - Show a progress state while the model runs.
 - Estimate card shows: detected items with portions, calorie range (low to high) and best estimate, protein, carbs and fibre ranges, and `How sure` as a percentage with a bar.
 - Confidence routing, computed by the app from the model's confidence value:
@@ -209,14 +210,14 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - **A3 Tester detail:** all meals with items, ranges, confidence, the question asked and answer, refills, corrections. `Log for this tester` lets the admin add a meal (upload photo, note), refills, water and activity on the tester's behalf; such entries are marked `logged by admin`.
 - **A4 Dinner checks:** for each check, the tester's true counts beside the estimate, and an `inside range` yes or no that the admin confirms.
 - **A5 Deposits:** offered, claimed paid, confirmed received, refund requested, refunded on.
-- **A6 Results:** the four pass marks with live values, slot drop-off chart by day, correction rate, refill usage, deposit rate, and CSV export of every table.
+- **A6 Results:** the four pass marks with live values (pass mark 1 counts photo entries only, per section 1), slot drop-off chart by day, correction rate, refill usage, deposit rate, a separate line for described-entry days per tester, and CSV export of every table.
 - **A7 Tester reports:** pick a date, see every tester's daily report exactly as the tester saw it (same component, same tips, same wording), with a marker if the tester has not opened it yet. Lets the founder check tips and numbers before testers notice problems.
 - **A8 Nightly digest email:** one email to `DIGEST_TO` every night of the test (11 to 17 December), and on 18 December for the survey.
   - **Trigger:** a Vercel Cron job calling `/api/cron/digest` with `CRON_SECRET`. Schedule `0 16 * * *` (UTC), which is 21:30 IST; on the Vercel Hobby plan the job can run any time within that hour, so it arrives between 21:30 and 22:30 IST. The endpoint must not send twice for the same date (store sent dates in `digest_log`).
   - **Sending:** Resend, from its default sender address, to `DIGEST_TO` only. Plain, readable HTML email; no tracking pixels.
   - **Subject:** `ThaliLens Alpha, day N of 7: X of Y testers logged today`
   - **Content, in this order:**
-    1. Test so far: testers active today, testers on track for 5 of 7 days, today's weakest meal slot, deposits so far (from 16 December).
+    1. Test so far: testers active today, testers on track for 5 of 7 days (photo entries only, per section 1), today's weakest meal slot, deposits so far (from 16 December), and a separate line for described-entry days per tester.
     2. Nudge list: testers with nothing logged today, and testers quiet for two days in a row, with their first name and code.
     3. One line per tester: meals logged by slot (B, L, S, D, Dr), refills used, water and activity sent or not, corrections, report opened or not.
     4. Problems: estimates that failed or timed out, and entries flagged as likely typos.

@@ -44,31 +44,82 @@ const TIMEOUT_MS = 25_000;
 const MEAL_PHOTO_PROMPT_TEXT =
   "You are a nutrition estimator for Indian home food. Look at this meal photo and the tester's note. List each food item with your best guess of the dish, the portion (katori, number of rotis, pieces or grams) and how it was likely cooked. For the whole plate, give calories as a low to high range and a best estimate, and grams of protein, carbohydrates and fibre, each as a range. Use values from the Indian Food Composition Tables (IFCT 2017) where possible. Give a confidence score from 0 to 1 based on visible factors only: whether each dish is recognisable, whether there is a reference for portion size, how much hidden oil or ghee is likely, and whether dishes are mixed. List what lowers confidence. If confidence is below 0.85, write the one question that would most improve the estimate, with 2 to 4 short answer options. If confidence is below 0.60, also give your top three guesses for the main dish. Reply only with JSON in the given schema.";
 
-// SPEC.md section 8, the schema the prose above refers to as "the given
-// schema" — it has to be given to the model, not just described, or every
-// response comes back with the model's own invented key names.
-const MEAL_ESTIMATE_JSON_SCHEMA = `{
-  "items": [{"name": "dal tadka", "portion": "1 katori", "cooking": "tempered with ghee"}],
-  "calories_range": [540, 660],
-  "calories_best": 600,
-  "protein_g_range": [18, 22],
-  "carbs_g_range": [85, 100],
-  "fibre_g_range": [9, 12],
-  "confidence": 0.78,
-  "confidence_reasons": ["oil level not visible"],
-  "question": {"text": "How much oil went in?", "options": ["Low", "Normal", "High"]},
-  "top_guesses": null
-}`;
-
-const MEAL_PHOTO_SYSTEM_PROMPT = `${MEAL_PHOTO_PROMPT_TEXT}\n\nReply with JSON matching exactly this shape (same keys, same nesting, no extra keys):\n${MEAL_ESTIMATE_JSON_SCHEMA}`;
+// Prompt text used verbatim; the structure itself is now enforced by a
+// forced tool call (see MEAL_ESTIMATE_TOOL below) instead of being pasted
+// into the prompt as an example, which is more reliable than asking the
+// model to format free text as JSON.
+const MEAL_PHOTO_SYSTEM_PROMPT = MEAL_PHOTO_PROMPT_TEXT;
 
 // Not in SPEC.md — added for meals the tester couldn't photograph (e.g.
 // already finished, or a drink). Same output shape, but confidence should
 // reflect that there's no visual check on portion size or hidden oil/ghee.
-const MEAL_TEXT_ONLY_PROMPT_TEXT =
+const MEAL_TEXT_ONLY_SYSTEM_PROMPT =
   "You are a nutrition estimator for Indian home food. The tester could not take a photo of this meal, so estimate from their written description and note alone. List each food item with your best guess of the dish, the portion (katori, number of rotis, pieces or grams) and how it was likely cooked. For the whole plate, give calories as a low to high range and a best estimate, and grams of protein, carbohydrates and fibre, each as a range. Use values from the Indian Food Composition Tables (IFCT 2017) where possible. Give a confidence score from 0 to 1 based on how specific and complete the description is; without a photo this should usually be lower than a comparable photo estimate. List what lowers confidence. If confidence is below 0.85, write the one question that would most improve the estimate, with 2 to 4 short answer options. If confidence is below 0.60, also give your top three guesses for the main dish.";
 
-const MEAL_TEXT_ONLY_SYSTEM_PROMPT = `${MEAL_TEXT_ONLY_PROMPT_TEXT}\n\nReply with JSON matching exactly this shape (same keys, same nesting, no extra keys):\n${MEAL_ESTIMATE_JSON_SCHEMA}`;
+// The JSON schema zod validates against above, given to the model as a
+// forced tool call's input_schema (Anthropic's structured output) rather
+// than as prose or a pasted example — the model can't invent its own key
+// names this way, and there's no free-text JSON to parse or get truncated.
+const MEAL_ESTIMATE_INPUT_SCHEMA = {
+  type: "object" as const,
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          name: { type: "string" },
+          portion: { type: "string" },
+          cooking: { type: "string" },
+        },
+        required: ["name", "portion"],
+      },
+    },
+    calories_range: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 },
+    calories_best: { type: "number" },
+    protein_g_range: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 },
+    carbs_g_range: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 },
+    fibre_g_range: { type: "array", items: { type: "number" }, minItems: 2, maxItems: 2 },
+    confidence: { type: "number", minimum: 0, maximum: 1 },
+    confidence_reasons: { type: "array", items: { type: "string" } },
+    question: {
+      anyOf: [
+        { type: "null" },
+        {
+          type: "object",
+          properties: {
+            text: { type: "string" },
+            options: { type: "array", items: { type: "string" } },
+          },
+          required: ["text", "options"],
+        },
+      ],
+    },
+    top_guesses: {
+      anyOf: [{ type: "null" }, { type: "array", items: { type: "string" } }],
+    },
+  },
+  required: [
+    "items",
+    "calories_range",
+    "calories_best",
+    "protein_g_range",
+    "carbs_g_range",
+    "fibre_g_range",
+    "confidence",
+    "confidence_reasons",
+    "question",
+    "top_guesses",
+  ],
+};
+
+const MEAL_ESTIMATE_TOOL_NAME = "submit_meal_estimate";
+
+const MEAL_ESTIMATE_TOOL: Anthropic.Tool = {
+  name: MEAL_ESTIMATE_TOOL_NAME,
+  description: "Submit the structured meal estimate.",
+  input_schema: MEAL_ESTIMATE_INPUT_SCHEMA,
+};
 
 function refillPrompt(currentEstimate: MealEstimate, refillText: string): string {
   return `This is a refill for the same meal. Current estimate: ${JSON.stringify(
@@ -104,14 +155,6 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-function extractJsonText(text: string): string {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  if (fenced) return fenced[1].trim();
-  // No closing fence (e.g. the response was cut off) — still strip a leading
-  // ``` or ```json marker so the rest can be attempted as JSON.
-  return text.trim().replace(/^```(?:json)?\s*/i, "").trim();
-}
-
 function client(): Anthropic {
   return new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 }
@@ -135,17 +178,20 @@ async function callModel(
           max_tokens: 2048,
           system: systemPrompt,
           messages: [{ role: "user", content: userContent }],
+          tools: [MEAL_ESTIMATE_TOOL],
+          tool_choice: { type: "tool", name: MEAL_ESTIMATE_TOOL_NAME },
         }),
         TIMEOUT_MS
       );
 
-      const textBlock = response.content.find((b) => b.type === "text");
-      if (!textBlock || textBlock.type !== "text") {
-        throw new Error("No text content in model response");
+      const toolUseBlock = response.content.find(
+        (b) => b.type === "tool_use" && b.name === MEAL_ESTIMATE_TOOL_NAME
+      );
+      if (!toolUseBlock || toolUseBlock.type !== "tool_use") {
+        throw new Error("No tool_use content in model response");
       }
 
-      const parsed = JSON.parse(extractJsonText(textBlock.text));
-      return mealEstimateSchema.parse(parsed);
+      return mealEstimateSchema.parse(toolUseBlock.input);
     } catch (err) {
       lastError = err;
       if (err instanceof EstimateError) throw err;

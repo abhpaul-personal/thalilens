@@ -22,6 +22,7 @@ async function requireActiveTester() {
 export async function logMealAction(params: {
   slot: string;
   date: string;
+  entryType: "photo" | "described";
   estimate: MealEstimate;
   answer?: string | null;
   pickedOption?: string | null;
@@ -32,6 +33,7 @@ export async function logMealAction(params: {
     testerId: tester.id,
     date: params.date,
     slot: params.slot,
+    entryType: params.entryType,
     estimate: params.estimate,
     answer: params.answer ?? null,
     pickedOption: params.pickedOption ?? null,
@@ -39,6 +41,7 @@ export async function logMealAction(params: {
   });
   await logEvent(tester.id, "meal_logged", {
     slot: params.slot,
+    entryType: params.entryType,
     confidence: params.estimate.confidence,
     isPractice: params.isPractice,
   });

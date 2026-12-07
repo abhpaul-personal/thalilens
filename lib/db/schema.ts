@@ -61,6 +61,7 @@ export const meals = pgTable("meals", {
     .references(() => testers.id),
   date: date("date").notNull(),
   slot: text("slot").notNull(),
+  entryType: text("entry_type").notNull().default("photo"),
   items: jsonb("items").$type<
     { name: string; portion: string; cooking?: string }[]
   >().notNull(),

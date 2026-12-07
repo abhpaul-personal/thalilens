@@ -116,6 +116,7 @@ export async function createMeal(params: {
   testerId: string;
   date: string;
   slot: string;
+  entryType: "photo" | "described";
   estimate: MealEstimate;
   answer?: string | null;
   pickedOption?: string | null;
@@ -129,6 +130,7 @@ export async function createMeal(params: {
       testerId: params.testerId,
       date: params.date,
       slot: params.slot,
+      entryType: params.entryType,
       items: estimate.items,
       kcalLow: estimate.calories_range[0],
       kcalHigh: estimate.calories_range[1],

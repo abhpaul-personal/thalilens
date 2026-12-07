@@ -1,0 +1,1 @@
+ALTER TABLE "meals" ADD COLUMN "entry_type" text DEFAULT 'photo' NOT NULL;
