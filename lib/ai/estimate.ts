@@ -62,6 +62,14 @@ const MEAL_ESTIMATE_JSON_SCHEMA = `{
 
 const MEAL_PHOTO_SYSTEM_PROMPT = `${MEAL_PHOTO_PROMPT_TEXT}\n\nReply with JSON matching exactly this shape (same keys, same nesting, no extra keys):\n${MEAL_ESTIMATE_JSON_SCHEMA}`;
 
+// Not in SPEC.md — added for meals the tester couldn't photograph (e.g.
+// already finished, or a drink). Same output shape, but confidence should
+// reflect that there's no visual check on portion size or hidden oil/ghee.
+const MEAL_TEXT_ONLY_PROMPT_TEXT =
+  "You are a nutrition estimator for Indian home food. The tester could not take a photo of this meal, so estimate from their written description and note alone. List each food item with your best guess of the dish, the portion (katori, number of rotis, pieces or grams) and how it was likely cooked. For the whole plate, give calories as a low to high range and a best estimate, and grams of protein, carbohydrates and fibre, each as a range. Use values from the Indian Food Composition Tables (IFCT 2017) where possible. Give a confidence score from 0 to 1 based on how specific and complete the description is; without a photo this should usually be lower than a comparable photo estimate. List what lowers confidence. If confidence is below 0.85, write the one question that would most improve the estimate, with 2 to 4 short answer options. If confidence is below 0.60, also give your top three guesses for the main dish.";
+
+const MEAL_TEXT_ONLY_SYSTEM_PROMPT = `${MEAL_TEXT_ONLY_PROMPT_TEXT}\n\nReply with JSON matching exactly this shape (same keys, same nesting, no extra keys):\n${MEAL_ESTIMATE_JSON_SCHEMA}`;
+
 function refillPrompt(currentEstimate: MealEstimate, refillText: string): string {
   return `This is a refill for the same meal. Current estimate: ${JSON.stringify(
     currentEstimate
@@ -173,6 +181,19 @@ export async function estimateMeal(
       source: { type: "base64", media_type: "image/jpeg", data: imageBase64 },
     },
     { type: "text", text: userText },
+  ]);
+}
+
+export async function estimateMealFromDescription(
+  description: string,
+  note: string | undefined,
+  _testerContext: TesterContext
+): Promise<MealEstimate> {
+  const parts = [`Tester's description of the meal: ${description.trim()}`];
+  parts.push(note?.trim() ? `Tester's note: ${note.trim()}` : "No additional note from the tester.");
+
+  return callModel(MEAL_TEXT_ONLY_SYSTEM_PROMPT, [
+    { type: "text", text: parts.join(" ") },
   ]);
 }
 

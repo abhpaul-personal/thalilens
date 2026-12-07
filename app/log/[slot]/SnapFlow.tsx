@@ -12,7 +12,7 @@ import { logMealAction, correctMealAction } from "../actions";
 import type { MealEstimate } from "@/lib/ai/estimate";
 
 type Item = { name: string; portion: string; cooking?: string };
-type Step = "capture" | "loading" | "question" | "topguess" | "result" | "editing";
+type Step = "capture" | "describe" | "loading" | "question" | "topguess" | "result" | "editing";
 
 export function SnapFlow({
   slot,
@@ -26,11 +26,14 @@ export function SnapFlow({
   isPractice: boolean;
 }) {
   const router = useRouter();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<Step>("capture");
   const [note, setNote] = useState("");
   const [imageBase64, setImageBase64] = useState<string | null>(null);
+  const [description, setDescription] = useState("");
+  const [inputMode, setInputMode] = useState<"photo" | "text">("photo");
   const [estimate, setEstimate] = useState<MealEstimate | null>(null);
   const [highConfidence, setHighConfidence] = useState(false);
   const [mealId, setMealId] = useState<string | null>(null);
@@ -49,6 +52,27 @@ export function SnapFlow({
       throw new Error(data.error || "Something went wrong. Please try again.");
     }
     return data as MealEstimate;
+  }
+
+  async function runTextEstimate(desc: string, noteText: string): Promise<MealEstimate> {
+    const res = await fetch("/api/estimate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description: desc, note: noteText }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.error || "Something went wrong. Please try again.");
+    }
+    return data as MealEstimate;
+  }
+
+  // Re-runs with the current input (photo or typed description) plus extra
+  // note text, used by the question/top-guess follow-ups either way.
+  function rerun(extraNoteText: string): Promise<MealEstimate> {
+    return inputMode === "photo" && imageBase64
+      ? runEstimate(imageBase64, extraNoteText)
+      : runTextEstimate(description, extraNoteText);
   }
 
   async function persist(
@@ -93,6 +117,7 @@ export function SnapFlow({
     try {
       const b64 = await resizeImageToBase64(file);
       setImageBase64(b64);
+      setInputMode("photo");
       const result = await runEstimate(b64, note);
       routeByConfidence(result);
     } catch (err) {
@@ -101,16 +126,30 @@ export function SnapFlow({
     }
   }
 
+  async function handleDescribe() {
+    if (!description.trim()) return;
+    setError(null);
+    setStep("loading");
+    try {
+      setInputMode("text");
+      const result = await runTextEstimate(description, note);
+      routeByConfidence(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setStep("describe");
+    }
+  }
+
   async function handleAnswerChip(option: string) {
-    if (!imageBase64 || !estimate?.question) return;
+    if (!estimate?.question) return;
     setStep("loading");
     try {
       const noteWithAnswer = `${note ? note + ". " : ""}${estimate.question.text} ${option}`;
-      const result = await runEstimate(imageBase64, noteWithAnswer);
+      const result = await rerun(noteWithAnswer);
       await persist(result, option, null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-      setStep("capture");
+      setStep(inputMode === "photo" ? "capture" : "describe");
     }
   }
 
@@ -120,15 +159,15 @@ export function SnapFlow({
   }
 
   async function handlePickedGuess(dish: string) {
-    if (!imageBase64 || !dish.trim()) return;
+    if (!dish.trim()) return;
     setStep("loading");
     try {
       const noteWithDish = `${note ? note + ". " : ""}Main dish is ${dish.trim()}.`;
-      const result = await runEstimate(imageBase64, noteWithDish);
+      const result = await rerun(noteWithDish);
       await persist(result, null, dish.trim());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-      setStep("capture");
+      setStep(inputMode === "photo" ? "capture" : "describe");
     }
   }
 
@@ -154,7 +193,7 @@ export function SnapFlow({
     return (
       <div className="flex flex-col gap-4">
         <input
-          ref={fileInputRef}
+          ref={cameraInputRef}
           type="file"
           accept="image/*"
           capture="environment"
@@ -164,13 +203,35 @@ export function SnapFlow({
             if (file) void handleFile(file);
           }}
         />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          className="rounded-[20px] border-2 border-dashed border-line bg-card h-48 flex items-center justify-center text-ink-2 text-[15px] px-6 text-center"
-        >
-          Tap to take a photo, or choose one from your gallery
-        </button>
+        <input
+          ref={galleryInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void handleFile(file);
+          }}
+        />
+        <div className="rounded-[20px] border-2 border-dashed border-line bg-card h-48 flex flex-col items-center justify-center gap-3 px-6 text-center">
+          <p className="text-[15px] text-ink-2">Take a photo, or choose one from your gallery</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => cameraInputRef.current?.click()}
+              className="rounded-full bg-green text-white font-semibold text-[15px] px-4 py-2"
+            >
+              Take photo
+            </button>
+            <button
+              type="button"
+              onClick={() => galleryInputRef.current?.click()}
+              className="rounded-full border-2 border-green text-green font-semibold text-[15px] px-4 py-2"
+            >
+              Choose from gallery
+            </button>
+          </div>
+        </div>
         <div className="flex flex-col gap-2">
           <label className="text-[15px] font-semibold">
             Anything the photo can&apos;t show?
@@ -181,7 +242,56 @@ export function SnapFlow({
             placeholder="For example, cooked in ghee."
             className="bg-card border border-line rounded-[16px] px-4 py-3 text-[15px]"
           />
+          <p className="text-[13px] text-ink-2">
+            Type it here before you take or choose the photo — it&apos;s sent with the estimate automatically.
+          </p>
         </div>
+        <button
+          type="button"
+          onClick={() => setStep("describe")}
+          className="text-[13px] text-green font-semibold underline self-start"
+        >
+          Can&apos;t take a photo? Describe it instead
+        </button>
+        {error && <p className="text-[14px] text-alert">{error}</p>}
+      </div>
+    );
+  }
+
+  if (step === "describe") {
+    return (
+      <div className="flex flex-col gap-4">
+        <Card>
+          <p className="text-[15px] font-semibold mb-2">Describe the meal</p>
+          <input
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="For example, a cafe creme and one sugar"
+            className="bg-bg border border-line rounded-[16px] px-4 py-3 text-[15px] w-full"
+            autoFocus
+          />
+        </Card>
+        <div className="flex flex-col gap-2">
+          <label className="text-[15px] font-semibold">
+            Anything else to add?
+          </label>
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="For example, cooked in ghee."
+            className="bg-card border border-line rounded-[16px] px-4 py-3 text-[15px]"
+          />
+        </div>
+        <PrimaryButton type="button" disabled={!description.trim()} onClick={handleDescribe}>
+          Estimate
+        </PrimaryButton>
+        <button
+          type="button"
+          onClick={() => setStep("capture")}
+          className="text-[13px] text-green font-semibold underline self-start"
+        >
+          Take a photo instead
+        </button>
         {error && <p className="text-[14px] text-alert">{error}</p>}
       </div>
     );
