@@ -1,6 +1,11 @@
 import { redirect } from "next/navigation";
 import { getTesterToken } from "@/lib/auth";
-import { getTesterByToken, listMealsForDate } from "@/lib/data";
+import {
+  getTesterByToken,
+  listMealsForDate,
+  getDayStatus,
+  listActivitiesForDate,
+} from "@/lib/data";
 import { todayIST, dayOfTest, isBeforeTestStart, testStartDate } from "@/lib/date";
 import { formatLongDate } from "@/lib/format";
 import { SLOTS } from "@/lib/slots";
@@ -9,6 +14,8 @@ import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { AlphaBadge } from "@/components/ui/AlphaBadge";
 import { MealSlotCard } from "@/components/MealSlotCard";
+import { WaterCard } from "@/components/WaterCard";
+import { ActivityCard } from "@/components/ActivityCard";
 
 export default async function TodayPage() {
   const token = await getTesterToken();
@@ -22,6 +29,9 @@ export default async function TodayPage() {
   const day = dayOfTest(today);
   const beforeStart = isBeforeTestStart(today);
   const meals = await listMealsForDate(tester.id, today);
+  const dayStatus = await getDayStatus(tester.id, today);
+  const todaysActivities = await listActivitiesForDate(tester.id, today);
+  const targets = tester.targets as Record<string, number> | null;
 
   return (
     <Screen>
@@ -58,23 +68,21 @@ export default async function TodayPage() {
         ))}
       </div>
 
-      <Card>
-        <Label className="mb-2">Water</Label>
-        <div className="grid grid-cols-4 gap-2 mb-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-10 rounded-lg border border-line bg-transparent"
-            />
-          ))}
-        </div>
-        <p className="text-[13px] text-ink-2">Each tap adds one glass, 250 ml.</p>
-      </Card>
+      <WaterCard
+        initialWaterMl={dayStatus?.waterMl ?? 0}
+        targetWaterMl={targets?.water_ml ?? 2000}
+      />
 
-      <Card>
-        <Label className="mb-2">Activity</Label>
-        <p className="text-[15px] text-ink-2">No activity logged yet today.</p>
-      </Card>
+      <ActivityCard
+        initialActivities={todaysActivities.map((a) => ({
+          id: a.id,
+          type: a.type,
+          minutes: a.minutes,
+          intensity: a.intensity,
+          kcalBurned: a.kcalBurned,
+          isRough: a.isRough,
+        }))}
+      />
 
       <Card>
         <Label className="mb-1">Report</Label>

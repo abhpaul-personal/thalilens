@@ -1,14 +1,21 @@
 "use server";
 
-import { redirect } from "next/navigation";
-import { getTesterToken } from "@/lib/auth";
+import { redirect, notFound } from "next/navigation";
+import { getTesterToken, isAdminSession } from "@/lib/auth";
 import {
   getTesterByToken,
   createMeal,
   correctMealItems,
+  getMealById,
+  mealRowToEstimate,
+  addRefillToMeal,
+  closeMeal,
   logEvent,
 } from "@/lib/data";
+import { applyRefill } from "@/lib/ai/estimate";
 import type { MealEstimate } from "@/lib/ai/estimate";
+
+const REFILL_WINDOW_MINUTES = 60;
 
 async function requireActiveTester() {
   const token = await getTesterToken();
@@ -55,5 +62,52 @@ export async function correctMealAction(
   const tester = await requireActiveTester();
   await correctMealItems(mealId, items);
   await logEvent(tester.id, "meal_corrected", { mealId });
+  return { ok: true as const };
+}
+
+async function requireOwnedMeal(mealId: string) {
+  const tester = await requireActiveTester();
+  const meal = await getMealById(mealId);
+  if (!meal || meal.testerId !== tester.id) notFound();
+  return { tester, meal };
+}
+
+// testMinutesElapsed lets us simulate the meal having been open longer than
+// it really has, so the 60-minute window can be tested without waiting —
+// only honored when the request's own browser also carries the admin
+// session cookie, so a tester can never use it to fake an earlier time.
+export async function addRefillAction(
+  mealId: string,
+  text: string,
+  testMinutesElapsed?: number
+) {
+  const { tester, meal } = await requireOwnedMeal(mealId);
+
+  const realMinutesElapsed = (Date.now() - meal.openedAt.getTime()) / 60_000;
+  const minutesElapsed =
+    typeof testMinutesElapsed === "number" && (await isAdminSession())
+      ? testMinutesElapsed
+      : realMinutesElapsed;
+  const isLate = Boolean(meal.closedAt) || minutesElapsed > REFILL_WINDOW_MINUTES;
+
+  const before = mealRowToEstimate(meal);
+  const after = await applyRefill(before, text);
+  const { meal: updatedMeal } = await addRefillToMeal({
+    mealId,
+    testerId: tester.id,
+    text,
+    before,
+    after,
+    isLate,
+  });
+
+  await logEvent(tester.id, "refill_added", { mealId, isLate });
+  return { meal: updatedMeal, estimate: after };
+}
+
+export async function finishMealAction(mealId: string) {
+  const { tester } = await requireOwnedMeal(mealId);
+  await closeMeal(mealId);
+  await logEvent(tester.id, "meal_finished", { mealId });
   return { ok: true as const };
 }

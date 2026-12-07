@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.5, 7 December 2026 (adds T4's "describe it instead" no-photo path and the `entry_type` split in the pass mark, results and digest). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.6, 7 December 2026 (adds B3: T5 refills with a kept initial_estimate and admin-gated time-override testing aid, T6 water and activity, and a temporary admin debug page ahead of A3). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -152,11 +152,13 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Below the card: `Was this about right?` with `Yes` and `Not quite`. `Not quite` opens a simple edit of items and portions and counts as a correction.
 
 ### T5 Refills (meal stays open for 60 minutes)
-- After a meal is logged, the meal card shows `Meal open, add more food for 60 min` with a countdown.
+- Tapping a logged meal on Today opens its meal detail view: items, calorie range, `How sure`, refills so far, then the refill controls below.
+- The meal card shows `Meal open, add more food for 60 min` with a countdown.
 - Quick chips: `+1 roti`, `+1 katori`, `+1 spoon ghee`, `+1 bowl curd`, `+1 glass chaas`.
 - Text box: `Had more? Type or speak it.` Hint under it: `Tap the mic on your keyboard to speak, in English or Hindi.` Example placeholder: `2 more rotis with ghee, 1 bowl curd`.
-- Each refill calls `applyRefill`, updates the same meal and never asks a question.
+- Each refill calls `applyRefill`, updates the same meal and never asks a question. The meal's `initial_estimate` (the estimate exactly as first logged, photo or described) is written once and never overwritten, so photo-only accuracy can be compared against photo-plus-refills later. Each `refills` row stores the calorie range and best estimate both before and after that refill.
 - After 60 minutes or `Done`, the meal closes. A late refill can still be added from the meal's detail view and is flagged as late.
+- **Testing aid, not a tester feature:** the meal detail view accepts a "simulate minutes elapsed" override, but only takes effect when the request's browser also carries the admin session cookie (`tl_admin_session`) — otherwise it's ignored and real elapsed time is used. This exists solely so the 60-minute window can be tested without waiting.
 
 ### T6 Water and activity
 - Water: plus and minus buttons, one glass = 250 ml, shows litres against target. Only plain water counts; a small note says `Tea, coffee, chaas and juice go under Drinks.`
@@ -208,6 +210,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   - Pause and Delete are visually separate from Copy link and Reset link, and Delete is in `--alert` red (#B8452B) so it can't be tapped by mistake.
 - **A2 Board:** grid of testers by day by slot, with logged, missed or practice states; water and activity sent or not; report viewed or not. Filter by date.
 - **A3 Tester detail:** all meals with items, ranges, confidence, the question asked and answer, refills, corrections. `Log for this tester` lets the admin add a meal (upload photo, note), refills, water and activity on the tester's behalf; such entries are marked `logged by admin`.
+  - **Interim (B3, replaced by this once built):** a minimal read-only page at `/admin/debug/[testerCode]/[date]` showing that day's meals (with both `initial_estimate` and the current, possibly-refilled values), refills, `water_ml`, activities, and the `water_not_sent`/`activity_not_sent` flags.
 - **A4 Dinner checks:** for each check, the tester's true counts beside the estimate, and an `inside range` yes or no that the admin confirms.
 - **A5 Deposits:** offered, claimed paid, confirmed received, refund requested, refunded on.
 - **A6 Results:** the four pass marks with live values (pass mark 1 counts photo entries only, per section 1), slot drop-off chart by day, correction rate, refill usage, deposit rate, a separate line for described-entry days per tester, and CSV export of every table.
@@ -228,11 +231,10 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 - `testers` (id, code, first_name, token, age_band, sex, weight_kg, goal, focus_areas, targets json, status, created_at)
 - `consents` (tester_id, text_version, agreed_at)
-- `meals` (id, tester_id, date, slot, items json, kcal_low, kcal_high, kcal_best, protein, carbs, fibre ranges, confidence, confidence_reasons, question, answer, picked_option, corrected bool, logged_by, is_practice, opened_at, closed_at)
-- `refills` (meal_id, text, source chip or text, is_late, created_at, before and after kcal)
-- `water_logs` (tester_id, date, ml)
-- `activities` (tester_id, date, type, minutes, intensity, steps, kcal, is_rough)
-- `day_status` (tester_id, date, finished_early bool, report_viewed_at, water_not_sent, activity_not_sent)
+- `meals` (id, tester_id, date, slot, entry_type photo or described, initial_estimate json — the estimate as first logged, never overwritten, items json, kcal_low, kcal_high, kcal_best, protein, carbs, fibre ranges, confidence, confidence_reasons, question, answer, picked_option, corrected bool, logged_by, is_practice, opened_at, closed_at)
+- `refills` (tester_id, meal_id, text, kcal_low/high/best before and after, is_late, created_at)
+- `activities` (tester_id, date, type, minutes, intensity, steps, kcal_burned, is_rough)
+- `day_status` (tester_id, date, finished_early bool, report_viewed_at, water_not_sent, activity_not_sent, water_ml — a running total for the day, not a separate log table)
 - `dinner_checks` (tester_id, date, meal_id, counts json, text, inside_range nullable)
 - `deposits` (tester_id, offered_at, status, claimed_at, confirmed_at, refund_requested_at, refunded_at)
 - `survey_responses` (tester_id, answers json, submitted_at)

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { testers, consents, dayStatus, events, meals } from "@/lib/db/schema";
+import { testers, consents, dayStatus, events, meals, refills, activities } from "@/lib/db/schema";
 import { eq, and } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
@@ -37,6 +37,11 @@ export async function getTesterByToken(token: string) {
 
 export async function getTesterById(id: string) {
   const [row] = await db.select().from(testers).where(eq(testers.id, id));
+  return row ?? null;
+}
+
+export async function getTesterByCode(code: string) {
+  const [row] = await db.select().from(testers).where(eq(testers.code, code));
   return row ?? null;
 }
 
@@ -93,11 +98,13 @@ export async function setTesterStatus(testerId: string, status: "active" | "paus
 // Permanently removes a tester and every row referencing them, atomically.
 // Each table a tester's data can live in (as of the current schema) is
 // listed here; a later build step that adds a new per-tester table
-// (refills, water_logs, activities, dinner_checks, deposits,
-// survey_responses) must add a matching delete to this batch.
+// (dinner_checks, deposits, survey_responses) must add a matching delete to
+// this batch. refills references meals, so it must be deleted first.
 export async function deleteTesterCompletely(testerId: string) {
   await db.batch([
     db.delete(events).where(eq(events.testerId, testerId)),
+    db.delete(refills).where(eq(refills.testerId, testerId)),
+    db.delete(activities).where(eq(activities.testerId, testerId)),
     db.delete(meals).where(eq(meals.testerId, testerId)),
     db.delete(dayStatus).where(eq(dayStatus.testerId, testerId)),
     db.delete(consents).where(eq(consents.testerId, testerId)),
@@ -131,6 +138,7 @@ export async function createMeal(params: {
       date: params.date,
       slot: params.slot,
       entryType: params.entryType,
+      initialEstimate: estimate,
       items: estimate.items,
       kcalLow: estimate.calories_range[0],
       kcalHigh: estimate.calories_range[1],
@@ -163,4 +171,167 @@ export async function correctMealItems(
     .where(eq(meals.id, mealId))
     .returning();
   return row;
+}
+
+export async function getMealById(mealId: string) {
+  const [row] = await db.select().from(meals).where(eq(meals.id, mealId));
+  return row ?? null;
+}
+
+// Rebuilds a MealEstimate from a meal row's current (possibly already
+// refilled) columns, so applyRefill always sees the latest state, not the
+// original photo estimate (which stays frozen in initialEstimate).
+export function mealRowToEstimate(row: typeof meals.$inferSelect): MealEstimate {
+  return {
+    items: row.items,
+    calories_range: [row.kcalLow, row.kcalHigh],
+    calories_best: row.kcalBest,
+    protein_g_range: [row.proteinLow, row.proteinHigh],
+    carbs_g_range: [row.carbsLow, row.carbsHigh],
+    fibre_g_range: [row.fibreLow, row.fibreHigh],
+    confidence: row.confidence,
+    confidence_reasons: row.confidenceReasons ?? [],
+    question: row.question,
+    top_guesses: null,
+  };
+}
+
+export async function listRefillsForMeal(mealId: string) {
+  return db.select().from(refills).where(eq(refills.mealId, mealId)).orderBy(refills.createdAt);
+}
+
+// Applies a refill's updated estimate to the meal row and logs the refill
+// with its before/after calorie figures. initialEstimate is never touched.
+export async function addRefillToMeal(params: {
+  mealId: string;
+  testerId: string;
+  text: string;
+  before: MealEstimate;
+  after: MealEstimate;
+  isLate: boolean;
+}) {
+  const { before, after } = params;
+  const [refillRow, mealRow] = await db.batch([
+    db
+      .insert(refills)
+      .values({
+        testerId: params.testerId,
+        mealId: params.mealId,
+        text: params.text,
+        kcalLowBefore: before.calories_range[0],
+        kcalHighBefore: before.calories_range[1],
+        kcalBestBefore: before.calories_best,
+        kcalLowAfter: after.calories_range[0],
+        kcalHighAfter: after.calories_range[1],
+        kcalBestAfter: after.calories_best,
+        isLate: params.isLate,
+      })
+      .returning(),
+    db
+      .update(meals)
+      .set({
+        items: after.items,
+        kcalLow: after.calories_range[0],
+        kcalHigh: after.calories_range[1],
+        kcalBest: after.calories_best,
+        proteinLow: after.protein_g_range[0],
+        proteinHigh: after.protein_g_range[1],
+        carbsLow: after.carbs_g_range[0],
+        carbsHigh: after.carbs_g_range[1],
+        fibreLow: after.fibre_g_range[0],
+        fibreHigh: after.fibre_g_range[1],
+        confidence: after.confidence,
+        confidenceReasons: after.confidence_reasons,
+      })
+      .where(eq(meals.id, params.mealId))
+      .returning(),
+  ]);
+  return { refill: refillRow[0], meal: mealRow[0] };
+}
+
+export async function closeMeal(mealId: string) {
+  const [row] = await db
+    .update(meals)
+    .set({ closedAt: new Date() })
+    .where(eq(meals.id, mealId))
+    .returning();
+  return row;
+}
+
+async function getOrCreateDayStatus(testerId: string, date: string) {
+  const [existing] = await db
+    .select()
+    .from(dayStatus)
+    .where(and(eq(dayStatus.testerId, testerId), eq(dayStatus.date, date)));
+  if (existing) return existing;
+  const [row] = await db
+    .insert(dayStatus)
+    .values({ testerId, date })
+    .onConflictDoNothing()
+    .returning();
+  if (row) return row;
+  // Lost a create race against another request for the same tester/date.
+  const [after] = await db
+    .select()
+    .from(dayStatus)
+    .where(and(eq(dayStatus.testerId, testerId), eq(dayStatus.date, date)));
+  return after;
+}
+
+export async function adjustWater(testerId: string, date: string, deltaMl: number) {
+  const day = await getOrCreateDayStatus(testerId, date);
+  const nextMl = Math.max(0, day.waterMl + deltaMl);
+  const [row] = await db
+    .update(dayStatus)
+    .set({ waterMl: nextMl, waterNotSent: false })
+    .where(eq(dayStatus.id, day.id))
+    .returning();
+  return row;
+}
+
+export async function getDayStatus(testerId: string, date: string) {
+  const [row] = await db
+    .select()
+    .from(dayStatus)
+    .where(and(eq(dayStatus.testerId, testerId), eq(dayStatus.date, date)));
+  return row ?? null;
+}
+
+export async function listActivitiesForDate(testerId: string, date: string) {
+  return db
+    .select()
+    .from(activities)
+    .where(and(eq(activities.testerId, testerId), eq(activities.date, date)))
+    .orderBy(activities.createdAt);
+}
+
+export async function addActivity(params: {
+  testerId: string;
+  date: string;
+  type: string;
+  minutes: number;
+  intensity: string;
+  steps?: number | null;
+  kcalBurned: number;
+  isRough: boolean;
+}) {
+  const [activityRow] = await db
+    .insert(activities)
+    .values({
+      testerId: params.testerId,
+      date: params.date,
+      type: params.type,
+      minutes: params.minutes,
+      intensity: params.intensity,
+      steps: params.steps ?? null,
+      kcalBurned: params.kcalBurned,
+      isRough: params.isRough,
+    })
+    .returning();
+  await getOrCreateDayStatus(params.testerId, params.date);
+  await db
+    .update(dayStatus)
+    .set({ activityNotSent: false })
+    .where(and(eq(dayStatus.testerId, params.testerId), eq(dayStatus.date, params.date)));
+  return activityRow;
 }

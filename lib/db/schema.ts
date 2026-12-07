@@ -8,7 +8,9 @@ import {
   date,
   integer,
   real,
+  uniqueIndex,
 } from "drizzle-orm/pg-core";
+import type { MealEstimate } from "@/lib/ai/estimate";
 
 export const testers = pgTable("testers", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -34,17 +36,22 @@ export const consents = pgTable("consents", {
   agreedAt: timestamp("agreed_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
-export const dayStatus = pgTable("day_status", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  testerId: uuid("tester_id")
-    .notNull()
-    .references(() => testers.id),
-  date: date("date").notNull(),
-  finishedEarly: boolean("finished_early").notNull().default(false),
-  reportViewedAt: timestamp("report_viewed_at", { withTimezone: true }),
-  waterNotSent: boolean("water_not_sent").notNull().default(true),
-  activityNotSent: boolean("activity_not_sent").notNull().default(true),
-});
+export const dayStatus = pgTable(
+  "day_status",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    testerId: uuid("tester_id")
+      .notNull()
+      .references(() => testers.id),
+    date: date("date").notNull(),
+    finishedEarly: boolean("finished_early").notNull().default(false),
+    reportViewedAt: timestamp("report_viewed_at", { withTimezone: true }),
+    waterNotSent: boolean("water_not_sent").notNull().default(true),
+    activityNotSent: boolean("activity_not_sent").notNull().default(true),
+    waterMl: integer("water_ml").notNull().default(0),
+  },
+  (table) => [uniqueIndex("day_status_tester_date_idx").on(table.testerId, table.date)]
+);
 
 export const events = pgTable("events", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -62,6 +69,10 @@ export const meals = pgTable("meals", {
   date: date("date").notNull(),
   slot: text("slot").notNull(),
   entryType: text("entry_type").notNull().default("photo"),
+  // The estimate exactly as first logged (photo or described), kept
+  // untouched even after refills overwrite items/kcalLow/etc below — needed
+  // to compare photo-only vs. photo-plus-refills accuracy in B3.
+  initialEstimate: jsonb("initial_estimate").$type<MealEstimate>().notNull(),
   items: jsonb("items").$type<
     { name: string; portion: string; cooking?: string }[]
   >().notNull(),
@@ -84,4 +95,38 @@ export const meals = pgTable("meals", {
   isPractice: boolean("is_practice").notNull().default(false),
   openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
+});
+
+export const refills = pgTable("refills", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  testerId: uuid("tester_id")
+    .notNull()
+    .references(() => testers.id),
+  mealId: uuid("meal_id")
+    .notNull()
+    .references(() => meals.id),
+  text: text("text").notNull(),
+  kcalLowBefore: integer("kcal_low_before").notNull(),
+  kcalHighBefore: integer("kcal_high_before").notNull(),
+  kcalBestBefore: integer("kcal_best_before").notNull(),
+  kcalLowAfter: integer("kcal_low_after").notNull(),
+  kcalHighAfter: integer("kcal_high_after").notNull(),
+  kcalBestAfter: integer("kcal_best_after").notNull(),
+  isLate: boolean("is_late").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const activities = pgTable("activities", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  testerId: uuid("tester_id")
+    .notNull()
+    .references(() => testers.id),
+  date: date("date").notNull(),
+  type: text("type").notNull(),
+  minutes: integer("minutes").notNull(),
+  intensity: text("intensity").notNull(),
+  steps: integer("steps"),
+  kcalBurned: real("kcal_burned").notNull(),
+  isRough: boolean("is_rough").notNull().default(false),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

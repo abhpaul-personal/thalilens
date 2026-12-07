@@ -1,4 +1,6 @@
+import Link from "next/link";
 import { listTesters } from "@/lib/data";
+import { todayIST } from "@/lib/date";
 
 export const dynamic = "force-dynamic";
 import { Card } from "@/components/ui/Card";
@@ -10,6 +12,7 @@ import { createTesterAction } from "./actions";
 
 export default async function AdminPage() {
   const testers = await listTesters();
+  const today = todayIST();
 
   return (
     <main className="min-h-screen bg-bg">
@@ -61,6 +64,7 @@ export default async function AdminPage() {
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Link</th>
+                <th className="px-4 py-3">Debug</th>
                 <th className="px-4 py-3">Manage</th>
               </tr>
             </thead>
@@ -74,6 +78,14 @@ export default async function AdminPage() {
                     <TesterLinkCell testerId={t.id} initialToken={t.token} />
                   </td>
                   <td className="px-4 py-3">
+                    <Link
+                      href={`/admin/debug/${t.code}/${today}`}
+                      className="text-[13px] text-green font-semibold underline"
+                    >
+                      Today
+                    </Link>
+                  </td>
+                  <td className="px-4 py-3">
                     <TesterDangerActions
                       testerId={t.id}
                       code={t.code}
@@ -85,7 +97,7 @@ export default async function AdminPage() {
               ))}
               {testers.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="px-4 py-6 text-center text-ink-2">
+                  <td colSpan={6} className="px-4 py-6 text-center text-ink-2">
                     No testers yet.
                   </td>
                 </tr>

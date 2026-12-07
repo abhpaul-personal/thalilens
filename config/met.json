@@ -1,0 +1,25 @@
+{
+  "_note": "MET values per SPEC.md section T6. Can be edited here any time without a code change.",
+  "met": {
+    "Walk": 3.5,
+    "Brisk walk": 4.3,
+    "Jog": 7.0,
+    "Gym or strength": 5.0,
+    "Yoga": 2.5,
+    "Cycling": 6.8,
+    "Sport": 6.0,
+    "Housework": 3.0,
+    "Other": 3.5
+  },
+  "intensity_multiplier": {
+    "Easy": 0.8,
+    "Moderate": 1.0,
+    "Hard": 1.2
+  },
+  "default_weight_kg": {
+    "woman": 60,
+    "man": 70,
+    "other": 65
+  },
+  "typo_flag_minutes_per_day": 240
+}
