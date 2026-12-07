@@ -80,7 +80,10 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 function extractJsonText(text: string): string {
   const fenced = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-  return (fenced ? fenced[1] : text).trim();
+  if (fenced) return fenced[1].trim();
+  // No closing fence (e.g. the response was cut off) — still strip a leading
+  // ``` or ```json marker so the rest can be attempted as JSON.
+  return text.trim().replace(/^```(?:json)?\s*/i, "").trim();
 }
 
 function client(): Anthropic {
@@ -103,7 +106,7 @@ async function callModel(
       const response = await withTimeout(
         client().messages.create({
           model: MODEL_ID,
-          max_tokens: 1024,
+          max_tokens: 2048,
           system: systemPrompt,
           messages: [{ role: "user", content: userContent }],
         }),
