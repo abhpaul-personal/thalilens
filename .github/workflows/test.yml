@@ -5,6 +5,12 @@ on:
     branches: [main]
   pull_request:
 
+# A single fixed Neon branch (ci-tests) is shared across runs, so only one
+# run should touch it at a time.
+concurrency:
+  group: ci-tests-db
+  cancel-in-progress: false
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -17,28 +23,12 @@ jobs:
 
       - run: npm ci
 
-      - name: Create Neon test branch
-        id: neon-branch
-        uses: neondatabase/create-branch-action@v5
-        with:
-          project_id: ${{ secrets.NEON_PROJECT_ID }}
-          branch_name: ci-${{ github.run_id }}
-          api_key: ${{ secrets.NEON_API_KEY }}
-
-      - name: Run migrations against the test branch
+      - name: Run migrations against the ci-tests branch
         env:
-          DATABASE_URL: ${{ steps.neon-branch.outputs.db_url_with_pooler }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL_TEST }}
         run: npm run db:migrate
 
-      - name: Run tests against the test branch
+      - name: Run tests against the ci-tests branch
         env:
-          DATABASE_URL: ${{ steps.neon-branch.outputs.db_url_with_pooler }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL_TEST }}
         run: npm test
-
-      - name: Delete Neon test branch
-        if: always()
-        uses: neondatabase/delete-branch-action@v3
-        with:
-          project_id: ${{ secrets.NEON_PROJECT_ID }}
-          branch: ${{ steps.neon-branch.outputs.branch_id }}
-          api_key: ${{ secrets.NEON_API_KEY }}
