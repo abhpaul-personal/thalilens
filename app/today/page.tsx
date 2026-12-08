@@ -10,6 +10,7 @@ import {
   getSurveyResponse,
   hasLoggedEvent,
   logEvent,
+  clearLoggedEvent,
 } from "@/lib/data";
 import {
   todayIST,
@@ -41,9 +42,9 @@ import Link from "next/link";
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ previewDay?: string }>;
+  searchParams: Promise<{ previewDay?: string; resetTip?: string }>;
 }) {
-  const { previewDay: rawPreviewDay } = await searchParams;
+  const { previewDay: rawPreviewDay, resetTip } = await searchParams;
 
   const token = await getTesterToken();
   if (!token) redirect("/link-needed");
@@ -53,6 +54,15 @@ export default async function TodayPage({
   if (!tester.goal) redirect("/setup");
 
   const today = todayIST();
+  const isAdmin = await isAdminSession();
+
+  // Admin-only retest aid for the home-screen tip, same mechanism as the
+  // other admin-only query params below: ignored unless an admin session
+  // cookie is present, so testers can never trigger this themselves.
+  if (isAdmin && resetTip === "1") {
+    await clearLoggedEvent(tester.id, "home_screen_tip_shown");
+  }
+
   const day = dayOfTestFor(tester.startDate, today);
   const beforeStart = isBeforeStartFor(tester.startDate, today);
   const meals = await listMealsForDate(tester.id, today);
@@ -74,7 +84,6 @@ export default async function TodayPage({
   // Admin-only preview of T8's set-day cards (SPEC.md B5 item 5), same
   // mechanism as the refill and report testing aids: ignored unless an
   // admin session cookie is present, so testers can never force this.
-  const isAdmin = await isAdminSession();
   const previewDay = isAdmin && rawPreviewDay ? Number(rawPreviewDay) : null;
 
   let showDinnerCheck = false;

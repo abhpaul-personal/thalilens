@@ -17,9 +17,10 @@ Run this yourself on your iPhone (Safari) and one Android phone (Chrome), per SP
 | 1.4 | On `/admin` (A1), find GO1 | Start date is tomorrow's date (today + 1), editable; "Include in results" defaults to **Included** (GO1 doesn't start with T0 and isn't DEMO1/2) | [ ] Pass / [ ] Fail (single check) | | |
 | 1.5 | Close the browser fully, reopen, visit the link again | Still signed in as GO1, no need to re-enter anything | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
 | 1.6 | Consent and setup screens | Complete in under a minute; alpha/beta subtitle visible under the welcome title | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
-| 1.7 | First visit to `/today` after setup | The add-to-home-screen tip card appears once, with the exact wording ("Tip: add ThaliLens to your home screen so it opens like an app. iPhone: Share, then Add to Home Screen. Android: menu, then Add to Home screen."), dismissible with the ✕ | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
-| 1.8 | Reload `/today` (whether or not you dismissed the tip) | Tip does not reappear | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
-| 1.9 | Actually add ThaliLens to your home screen | Safari: Share → Add to Home Screen; Chrome: menu → Add to Home screen — icon opens the app correctly | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.7 | First visit to `/today` after setup | An amber card appears at the very top, above everything else, titled "Add ThaliLens to your home screen" with a phone icon. iPhone shows "Tap the Share button [icon], then Add to Home Screen..."; Android shows "Tap the menu (⋮), then Add to Home screen...". A "Got it" button dismisses it (no small X) | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.8 | Reload `/today` (whether or not you tapped "Got it") | Tip does not reappear | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.9 | Actually add ThaliLens to your home screen | Safari: Share → Add to Home Screen; Chrome: menu → Add to Home screen — icon opens the app correctly, and the tip never appears again once opened from the home screen | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.9b | To retest 1.7, as admin append `?resetTip=1` once to that tester's `/today` link | Tip reappears on that load | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
 
 ## 2. A full day as a tester (GO1)
 

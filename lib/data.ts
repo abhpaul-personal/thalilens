@@ -161,6 +161,12 @@ export async function hasLoggedEvent(testerId: string, name: string): Promise<bo
   return Boolean(row);
 }
 
+// Admin-only retest aid: clears a one-time event (e.g. the home-screen tip)
+// so it fires again on this tester's next page load.
+export async function clearLoggedEvent(testerId: string, name: string) {
+  await db.delete(events).where(and(eq(events.testerId, testerId), eq(events.name, name)));
+}
+
 export async function setTesterStatus(testerId: string, status: "active" | "paused") {
   const [row] = await db
     .update(testers)

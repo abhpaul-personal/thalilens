@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.10, 8 December 2026 (pre-go-live polish: the add-to-home-screen tip is built; `/join` now ends on a thank-you page with the personal link instead of signing the tester straight in; the report's 21:30 unlock reads `REPORT_TIME` instead of a hardcoded value; A9 gains a Link and Pause/Delete per sign-up). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.11, 8 December 2026 (pre-go-live polish: the add-to-home-screen tip is built, then redesigned to stand out (amber card, icon, bold title, phone-specific instructions, "Got it" button, hidden once already installed); `/join` now ends on a thank-you page with the personal link instead of signing the tester straight in; the report's 21:30 unlock reads `REPORT_TIME` instead of a hardcoded value; A9 gains a Link and Pause/Delete per sign-up). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -20,7 +20,7 @@ Testers must know this is a web preview and that real apps are coming. Use this 
 - **Header badge on every tester screen:** `Alpha`
 - **Welcome screen, under the title:** `ThaliLens Alpha is a web preview for a small group of testers. The iPhone and Android apps come in the beta phase in early 2027.`
 - **Footer of every daily report and the About screen:** `ThaliLens Alpha · web preview. iPhone and Android apps are coming in the beta phase.`
-- **Add to home screen tip (shown once, on day 1):** `Tip: add ThaliLens to your home screen so it opens like an app. iPhone: Share, then Add to Home Screen. Android: menu, then Add to Home screen.` Shown on the tester's first `/today` visit after setup, dismissible, and never shown again after that first visit regardless of whether it was dismissed (tracked per tester via an event, not a new column).
+- **Add to home screen tip (shown once, on day 1):** an amber card at the very top of Today, titled `Add ThaliLens to your home screen`, with a phone icon and a "Got it" button (no small X). Body text matches the tester's own phone: iPhone — `Tap the Share button, then Add to Home Screen. ThaliLens will open like an app.` (with the iOS share icon shown inline); Android — `Tap the menu (⋮), then Add to Home screen. ThaliLens will open like an app.`; any other device shows both lines. Shown on the tester's first `/today` visit after setup, and never shown again after that first visit regardless of whether "Got it" was tapped (tracked per tester via an event, not a new column). Never shown at all if ThaliLens is already opened from the home screen (standalone display mode). Admin can force a retest for one tester via `?resetTip=1` on their `/today` link (admin session only).
 
 ## 2. Stack and setup
 
