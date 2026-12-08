@@ -11,6 +11,7 @@ import {
   hasLoggedEvent,
   logEvent,
   clearLoggedEvent,
+  getSignupForTester,
 } from "@/lib/data";
 import {
   todayIST,
@@ -33,6 +34,7 @@ import { WaterCard } from "@/components/WaterCard";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FinishDayButton } from "@/components/FinishDayButton";
 import { HomeScreenTipCard } from "@/components/HomeScreenTipCard";
+import { MissingContactInfoCard } from "@/components/MissingContactInfoCard";
 import { DinnerCheckCard } from "@/components/DinnerCheckCard";
 import { FoundingOfferCard } from "@/components/FoundingOfferCard";
 import { SurveyCard } from "@/components/SurveyCard";
@@ -69,6 +71,15 @@ export default async function TodayPage({
   const dayStatus = await getDayStatus(tester.id, today);
   const todaysActivities = await listActivitiesForDate(tester.id, today);
   const targets = tester.targets as Record<string, number> | null;
+
+  // A9 bug fix: testers who signed up via /join before WhatsApp number and
+  // age band were collected (or skipped a field that's now required) get
+  // asked for just those two on Today until both are filled in. Testers
+  // created directly by the admin (A1) never have a signups row at all, so
+  // this never shows for them.
+  const signup = await getSignupForTester(tester.id);
+  const needsWhatsapp = Boolean(signup) && !signup?.whatsappNumber;
+  const needsAgeBand = Boolean(signup) && !signup?.ageBand;
 
   // Add-to-home-screen tip (SPEC.md section 1): shown once, on the
   // tester's first /today visit after setup (this page redirects to
@@ -136,6 +147,10 @@ export default async function TodayPage({
           )}
         </div>
       </div>
+
+      {(needsWhatsapp || needsAgeBand) && (
+        <MissingContactInfoCard needsWhatsapp={needsWhatsapp} needsAgeBand={needsAgeBand} />
+      )}
 
       {showHomeScreenTip && <HomeScreenTipCard />}
 

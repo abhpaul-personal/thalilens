@@ -14,6 +14,7 @@ import {
   recordDepositDecline,
   createSurveyResponse,
   requestDataDeletion,
+  updateSignupContactInfo,
 } from "@/lib/data";
 import { todayIST } from "@/lib/date";
 import { computeCaloriesBurned } from "@/lib/met";
@@ -130,5 +131,27 @@ export async function submitSurveyAction(answers: {
 export async function requestDataDeletionAction() {
   const tester = await requireActiveTester();
   await requestDataDeletion(tester.id);
+  return { ok: true as const };
+}
+
+const WHATSAPP_PATTERN = /^[6-9]\d{9}$/;
+const AGE_BANDS = ["18 to 30", "30 to 40", "40 to 50", "50 to 60", "60+"];
+
+export async function saveMissingContactInfoAction(whatsappNumber: string, ageBand: string) {
+  const tester = await requireActiveTester();
+  const number = whatsappNumber.trim();
+  const band = ageBand.trim();
+  const fields: { whatsappNumber?: string; ageBand?: string } = {};
+  if (number) {
+    if (!WHATSAPP_PATTERN.test(number)) {
+      return { error: "Enter a valid 10-digit Indian mobile number." };
+    }
+    fields.whatsappNumber = number;
+  }
+  if (band) {
+    if (!AGE_BANDS.includes(band)) return { error: "Choose a valid age band." };
+    fields.ageBand = band;
+  }
+  await updateSignupContactInfo(tester.id, fields);
   return { ok: true as const };
 }

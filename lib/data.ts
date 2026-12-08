@@ -684,8 +684,22 @@ export async function listAllSurveyResponses() {
 
 // --- A9 sign-ups (B5) ---
 
-export async function createSignup(testerId: string, firstName: string, ageBand?: string) {
-  await db.insert(signups).values({ testerId, firstName, ageBand }).onConflictDoNothing();
+export async function createSignup(
+  testerId: string,
+  fields: {
+    firstName: string;
+    ageBand?: string;
+    whatsappNumber?: string;
+    city?: string;
+    phoneType?: string;
+    homeFood?: string;
+    availability?: string;
+    howHeard?: string;
+    referredBy?: string;
+    contactConsent: boolean;
+  }
+) {
+  await db.insert(signups).values({ testerId, ...fields }).onConflictDoNothing();
 }
 
 export async function listAllSignups() {
@@ -694,6 +708,24 @@ export async function listAllSignups() {
     .from(signups)
     .innerJoin(testers, eq(signups.testerId, testers.id))
     .orderBy(desc(signups.createdAt));
+}
+
+export async function getSignupForTester(testerId: string) {
+  const [row] = await db.select().from(signups).where(eq(signups.testerId, testerId));
+  return row;
+}
+
+// T0 backfill (A9 bug fix): lets a tester who signed up before the
+// WhatsApp number / age band fields existed fill them in from a card on
+// Today. Only touches the two fields the card asks for.
+export async function updateSignupContactInfo(
+  testerId: string,
+  fields: { whatsappNumber?: string; ageBand?: string }
+) {
+  await db.update(signups).set(fields).where(eq(signups.testerId, testerId));
+  if (fields.ageBand) {
+    await db.update(testers).set({ ageBand: fields.ageBand }).where(eq(testers.id, testerId));
+  }
 }
 
 export async function countSignupsOnDate(range: { start: Date; end: Date }) {

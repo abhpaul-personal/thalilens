@@ -236,6 +236,21 @@ export const signups = pgTable("signups", {
     .unique(),
   firstName: text("first_name").notNull(),
   ageBand: text("age_band"),
+  // All of the below are required on /join going forward (except howHeard
+  // and referredBy) but stay nullable here, same pattern as testers.sex /
+  // testers.goal — enforced in app/join/actions.ts, not the schema, so
+  // pre-existing rows (e.g. J01, signed up before these fields existed)
+  // don't violate a NOT NULL constraint. The Today-page card in
+  // components/MissingContactInfoCard.tsx backfills whatsappNumber and
+  // ageBand specifically for those older rows.
+  whatsappNumber: text("whatsapp_number"),
+  city: text("city"),
+  phoneType: text("phone_type"),
+  homeFood: text("home_food"),
+  availability: text("availability"),
+  howHeard: text("how_heard"),
+  referredBy: text("referred_by"),
+  contactConsent: boolean("contact_consent").notNull().default(false),
   status: text("status").notNull().default("added"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

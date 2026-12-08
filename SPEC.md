@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.11, 8 December 2026 (pre-go-live polish: the add-to-home-screen tip is built, then redesigned to stand out (amber card, icon, bold title, phone-specific instructions, "Got it" button, hidden once already installed); `/join` now ends on a thank-you page with the personal link instead of signing the tester straight in; the report's 21:30 unlock reads `REPORT_TIME` instead of a hardcoded value; A9 gains a Link and Pause/Delete per sign-up). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.12, 8 December 2026 (A9 contact-info fix: `/join` now also collects WhatsApp number, city, phone, home food, 7-day availability and an optional source/referrer, all shown in A9 with a tap-to-chat WhatsApp link; a Today card backfills WhatsApp number and age band for testers who signed up before these fields existed). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -111,8 +111,20 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 ### T0 Sign-up (`/join`, public, no admin needed) — see also A9
 - Subtitle: `Your 7 days start whenever you join in December. A web link, nothing to install, about a minute per meal.`
-- Fields: first name, optional age band. On submit, creates the tester with a self-signup code (`J01`, `J02`, ...) distinct from admin-assigned codes, sets their `start_date` to tomorrow (clamped into `[TEST_WINDOW_START, LATEST_START_DATE]`), and takes them to a thank-you page (`/join/done`) rather than straight into the app.
+- Fields, all required except "How did you hear about it?" and "Who shared it with you?":
+  - First name
+  - WhatsApp number — 10-digit Indian mobile, validated client- and server-side
+  - City (free text)
+  - Age band: 18 to 30, 30 to 40, 40 to 50, 50 to 60, 60+
+  - Phone: iPhone, Android
+  - How often do you eat home-cooked food?: Most meals, About half, Rarely
+  - Can you log meals for 7 days in December?: Yes, Not sure
+  - How did you hear about it? (optional): LinkedIn, WhatsApp group, A friend shared it, Other (free text when Other is picked)
+  - Who shared it with you? (optional, free text)
+  - Consent checkbox (required): `I'm happy for Abhijit to contact me on WhatsApp about this test. My details are used only for this test and deleted by 28 February 2027.`
+- On submit, creates the tester with a self-signup code (`J01`, `J02`, ...) distinct from admin-assigned codes, sets their `start_date` to tomorrow (clamped into `[TEST_WINDOW_START, LATEST_START_DATE]`), and takes them to a thank-you page (`/join/done`) rather than straight into the app.
 - Closes (shows a closed message instead of the form) once `today > LATEST_START_DATE` (24 December 23:59 IST) or 40 total sign-ups, whichever comes first, checked server-side on every submit.
+- **Missing-info card (Today):** a tester whose sign-up predates these fields (for example `J01`, who joined before WhatsApp number and age band were collected) sees a card at the top of Today asking just for whatever's missing between WhatsApp number and age band, with a Save button; it disappears once both are filled in. Only shown to testers who have a sign-up row at all — a tester created directly by the admin (A1) never went through `/join` and never sees this card.
 - **Thank-you page (`/join/done`):** shows the tester's own personal link with a Copy button and this exact text: `This is your personal ThaliLens link. Save it or add ThaliLens to your home screen. Abhijit will also send it to you on WhatsApp.` A button `Open ThaliLens` then opens their link (`/t/<token>`), which signs them in and continues straight to T1 consent — the tester is signed in immediately, there is no admin review step in between (A9 is a tracking log, not a gate; see A9 below).
 
 ### T1 Welcome and consent (first visit only)
@@ -236,7 +248,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
     4. Problems: estimates that failed or timed out, and entries flagged as likely typos.
     5. Link to A7 for the day's reports and to A2 for the board.
   - **Admin preview:** a `Send test digest now` button in the admin area for any chosen date, sending to `DIGEST_TO` only.
-- **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, age band, a status (`new`, `contacted`, `added`, `declined`), a Link action (re-shows the tester's already-created link, for whenever the admin needs to resend it), and the same Pause/Delete as A1. Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
+- **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, WhatsApp number (shown as a tap-to-chat link to `https://wa.me/91<number>`, or flagged if missing), city, age band (flagged if missing), phone, home food, 7-day availability, source (how they heard, plus who shared it with them if given), a status (`new`, `contacted`, `added`, `declined`), a Link action (re-shows the tester's already-created link, for whenever the admin needs to resend it), and the same Pause/Delete as A1. Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
 
 ## 6. Data model (minimum)
 
@@ -249,7 +261,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - `dinner_checks` (tester_id, date, meal_id nullable — see T8, counts json, text, inside_range nullable until the admin confirms in A4)
 - `deposits` (tester_id, offered_at, status, claimed_at, declined_at, confirmed_at, refund_requested_at, refunded_at, reference nullable — the admin's own note on what they matched in their UPI app) — one row per tester, created the first time the founding-offer card renders
 - `survey_responses` (tester_id, answers json, submitted_at)
-- `signups` (tester_id, first_name, age_band, status, created_at) — one row per `/join` submission, for A9
+- `signups` (tester_id, first_name, age_band, whatsapp_number, city, phone_type, home_food, availability, how_heard, referred_by, contact_consent, status, created_at) — one row per `/join` submission, for A9. All the new fields are nullable in the database (pre-existing rows like `J01` predate them) but required at `/join` itself except `how_heard` and `referred_by`.
 - `spot_checks` (tester_id, meal_id, reference_kcal, source, created_at) — an admin-entered known calorie figure, checked against both the current and the initial estimate
 - `events` (tester_id, name, props json, at) for screen views and taps
 - `digest_log` (date, sent_at, status) — not tester-scoped, so not part of the tester delete batch

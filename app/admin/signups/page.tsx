@@ -26,13 +26,19 @@ export default async function AdminSignupsPage() {
 
         <Card className="p-0 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-[15px] min-w-[900px]">
+            <table className="w-full text-[15px] min-w-[1500px]">
               <thead>
                 <tr className="text-left text-[13px] text-label uppercase tracking-wide border-b border-line">
                   <th className="px-4 py-3">Joined</th>
                   <th className="px-4 py-3">Code</th>
                   <th className="px-4 py-3">Name</th>
+                  <th className="px-4 py-3">WhatsApp</th>
+                  <th className="px-4 py-3">City</th>
                   <th className="px-4 py-3">Age band</th>
+                  <th className="px-4 py-3">Phone</th>
+                  <th className="px-4 py-3">Home food</th>
+                  <th className="px-4 py-3">Available 7 days</th>
+                  <th className="px-4 py-3">Source</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Link</th>
                   <th className="px-4 py-3">Manage</th>
@@ -46,7 +52,32 @@ export default async function AdminSignupsPage() {
                     </td>
                     <td className="px-4 py-3 font-semibold">{tester.code}</td>
                     <td className="px-4 py-3">{signup.firstName}</td>
-                    <td className="px-4 py-3 text-ink-2">{signup.ageBand ?? "—"}</td>
+                    <td className="px-4 py-3">
+                      {signup.whatsappNumber ? (
+                        <a
+                          href={`https://wa.me/91${signup.whatsappNumber}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-green font-semibold underline"
+                        >
+                          {signup.whatsappNumber}
+                        </a>
+                      ) : (
+                        <span className="text-alert">Missing</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-ink-2">{signup.city ?? "—"}</td>
+                    <td className="px-4 py-3 text-ink-2">
+                      {signup.ageBand ?? <span className="text-alert">Missing</span>}
+                    </td>
+                    <td className="px-4 py-3 text-ink-2">{signup.phoneType ?? "—"}</td>
+                    <td className="px-4 py-3 text-ink-2">{signup.homeFood ?? "—"}</td>
+                    <td className="px-4 py-3 text-ink-2">{signup.availability ?? "—"}</td>
+                    <td className="px-4 py-3 text-ink-2">
+                      {[signup.howHeard, signup.referredBy ? `via ${signup.referredBy}` : null]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </td>
                     <td className="px-4 py-3">
                       <SignupStatusSelect id={signup.id} status={signup.status} />
                     </td>
@@ -68,7 +99,7 @@ export default async function AdminSignupsPage() {
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-6 text-center text-ink-2">
+                    <td colSpan={13} className="px-4 py-6 text-center text-ink-2">
                       No sign-ups yet.
                     </td>
                   </tr>
