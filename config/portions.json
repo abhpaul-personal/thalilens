@@ -1,0 +1,10 @@
+{
+  "_note": "Per-unit kcal used to turn a tester's own dinner-check counts into a suggested reference figure (B5, T8/A4). Can be edited here any time without a code change.",
+  "kcal_per_unit": {
+    "roti": 120,
+    "katoriDal": 150,
+    "katoriSabzi": 120,
+    "katoriRice": 180,
+    "spoonGheeOrOil": 45
+  }
+}

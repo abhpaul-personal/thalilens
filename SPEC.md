@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.8, 8 December 2026 (adds B6: rolling per-tester 7-day windows with a public /join sign-up page, replacing the single fixed test window; every day-relative feature — day counter, practice boundary, report range, board, digest, and the T8/A6 day-3/6/8 logic still to come in B5 — is now computed from each tester's own start_date). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.9, 8 December 2026 (adds B5: T8 set-day cards — dinner check, founding offer, survey — each tester's own day 3/6/8; T9 About with "Delete my data"; A4 dinner checks, A5 deposits, A6 results with the four pass marks and CSV export, A9 sign-ups; an "Include in results" toggle per tester). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -109,7 +109,7 @@ Same colours and font, but it can be dense: tables and a desktop-friendly layout
 
 Keep every screen to one clear job, large tap targets (at least 48 px), text at least 17 px, and one primary button.
 
-### T0 Sign-up (`/join`, public, no admin needed)
+### T0 Sign-up (`/join`, public, no admin needed) — see also A9
 - Subtitle: `Your 7 days start whenever you join in December. A web link, nothing to install, about a minute per meal.`
 - Fields: first name, optional age band. On submit, creates the tester with a self-signup code (`J01`, `J02`, ...) distinct from admin-assigned codes, sets their `start_date` to tomorrow (clamped into `[TEST_WINDOW_START, LATEST_START_DATE]`), and signs them straight in via their new personal link.
 - Closes (shows a closed message instead of the form) once `today > LATEST_START_DATE` (24 December 23:59 IST) or 40 total sign-ups, whichever comes first, checked server-side on every submit.
@@ -192,7 +192,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 ### T8 Set-day cards
 - All three cards below trigger on a day relative to each tester's own `start_date` (day 3, day 6, day 8), not a fixed calendar date — so a tester who joins on 20 December gets their dinner checks on 22 and 25 December, not 13 and 16. The admin can still preview any of these cards for a tester via the existing admin-only date override, same mechanism as the refill and report testing aids.
-- **Dinner check (day 3 and day 6 of the tester's own window):** after a dinner is logged, or after 21:00 if not, show `Quick check: what exactly did you have at dinner?` with number fields for rotis, katoris of dal, katoris of sabzi, katoris of rice, spoons of ghee or oil, and a free text box. Store it against that day's dinner.
+- **Dinner check (day 3 and day 6 of the tester's own window):** after a dinner is logged, or after 21:00 if not, show `Quick check: what exactly did you have at dinner?` with number fields for rotis, katoris of dal, katoris of sabzi, katoris of rice, spoons of ghee or oil, and a free text box. Store it against that day's dinner. Per-unit kcal values live in `config/portions.json`, editable without a code change. If dinner was never logged at all, the check still fires at 21:00 and the counts are saved with no linked meal — A4 shows "no meal logged" instead of a range for that row.
 - **Founding offer (day 6 of the tester's own window, shown once, can be dismissed):**
   - Text: `Thank you for testing ThaliLens this week. ThaliLens launches in 2027 at ₹1,199 a year. The first 500 members get ₹999 a year, locked for life. If you'd like a place, you can reserve it with ₹99. It counts towards your first year, and it is refunded in full whenever you ask, or automatically if the app isn't live by 30 June 2027. Completely optional.`
   - Button `Reserve with ₹99 by UPI` opens `upi://pay?pa=<UPI_ID>&pn=<UPI_NAME>&am=99&cu=INR&tn=ThaliLens%20founding%20deposit`.
@@ -207,10 +207,13 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 ### T9 About
 - What ThaliLens Alpha is, the alpha and beta line, how estimates work (ICMR-NIN targets, Indian Food Composition Tables, confidence), a contact line to message Abhijit on WhatsApp, and `Delete my data` which sends a request to the admin.
+- "Sends a request to the admin" is a note on the tester's own events, surfaced as a "Data deletion requests" card on A1 — not a new table, since an event (already tester-scoped and in the delete batch) is enough to record a request and its handling.
 
 ## 5. Admin screens
 
 - **A1 Testers:** create a tester (code like T07, first name, optional age band, optional start date), copy their link, reset the token. `start_date` defaults to the day after the link is created (clamped into `[TEST_WINDOW_START, LATEST_START_DATE]`) and is editable any time — editing it immediately shifts that tester's day counter, practice boundary, report range and set-day card dates.
+  - **Include in results:** a per-tester toggle feeding A6. Demo testers and any code starting with `T0` (Abhijit's own internal test accounts) default to excluded; every other tester, including self-signups, defaults to included. Editable any time.
+  - **Data deletion requests:** a card above the table listing testers with an unhandled "delete my data" request from T9, with a link to their A3 detail (for the actual delete, which still requires typing their code) and a "Dismiss" button for requests the admin has handled another way.
   - **Pause / Resume:** pausing keeps all the tester's data but their link shows `Your ThaliLens test is paused. Message Abhijit on WhatsApp if this is a mistake.` instead of the app. Resume undoes it immediately.
   - **Delete:** permanently removes the tester and all their data in every table (consents, meals, refills, water, activities, day status, dinner checks, deposits, survey answers, events) in one database transaction, so nothing is left half-removed. Before deleting, shows exactly what will be removed and requires typing the tester's code (for example T07) to confirm. After deleting, the tester's link stops working and they disappear from the board and results.
   - Pause and Delete are visually separate from Copy link and Reset link, and Delete is in `--alert` red (#B8452B) so it can't be tapped by mistake.
@@ -219,31 +222,33 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   - **Interim (B3, replaced by this once built):** a minimal read-only page at `/admin/debug/[testerCode]/[date]` showing that day's meals (with both `initial_estimate` and the current, possibly-refilled values), refills, `water_ml`, activities, and the `water_not_sent`/`activity_not_sent` flags.
 - **A4 Dinner checks:** for each check, the tester's true counts beside the estimate, and an `inside range` yes or no that the admin confirms.
 - **A5 Deposits:** offered, claimed paid, confirmed received, refund requested, refunded on.
-- **A6 Results:** the four pass marks computed per tester over that tester's own 7 days (not one shared calendar week), with live values (pass mark 1 counts photo entries only, per section 1), slot drop-off chart by day, correction rate, refill usage, deposit rate, a separate line for described-entry days per tester, and CSV export of every table. Shows which testers have finished their 7 days, are still in progress, or haven't started yet.
+- **A6 Results:** the four pass marks computed per tester over that tester's own 7 days (not one shared calendar week), with live values (pass mark 1 counts photo entries only, per section 1), slot drop-off chart by day, correction rate, refill usage, deposit rate, a separate line for described-entry days per tester, and CSV export of every table. Shows which testers have finished their 7 days, are still in progress, or haven't started yet. Respects each tester's "include in results" toggle (A1); a link switches between the default (demo/T0x excluded) and every tester.
 - **A7 Tester reports:** pick a date, see every tester's daily report exactly as the tester saw it (same component, same tips, same wording), with a marker if the tester has not opened it yet. Lets the founder check tips and numbers before testers notice problems.
 - **A8 Nightly digest email:** one email to `DIGEST_TO` every night from `TEST_WINDOW_START` (11 December) through one day past `TEST_WINDOW_END` (so through 1 January), covering every tester's own day-8 survey nudge however late they joined.
   - **Trigger:** a Vercel Cron job calling `/api/cron/digest` with `CRON_SECRET`, checked only via the `Authorization: Bearer` header, never a query parameter. Schedule `0 16 * * *` (UTC), which is 21:30 IST; on the Vercel Hobby plan the job can run any time within that hour, so it arrives between 21:30 and 22:30 IST. The endpoint must not send twice for the same date (store sent dates in `digest_log`), and exits without sending outside the window above.
   - **Sending:** Resend, from its default sender address, to `DIGEST_TO` only. Plain, readable HTML email; no tracking pixels.
   - **Subject:** `ThaliLens Alpha, <date>: X of Y testers logged today` — there's no single "day N of 7" any more since every tester has their own window; each per-tester line below shows that tester's own day number instead.
   - **Content, in this order:**
-    1. Test so far: testers active today, testers on track for 5 of 7 days (photo entries only, per section 1), today's weakest meal slot, deposits so far (from 16 December), and a separate line for described-entry days per tester.
+    1. Test so far: testers active today, testers on track for 5 of 7 days (photo entries only, per section 1), today's weakest meal slot, deposits so far (from 16 December), new sign-ups today, and a separate line for described-entry days per tester.
     2. Nudge list: testers with nothing logged today, and testers quiet for two days in a row, with their first name and code.
     3. One line per tester, with their own day number: meals logged by slot (B, L, S, D, Dr), refills used, water and activity sent or not, corrections, report opened or not. A tester past their own day 7 drops out of this list entirely.
     4. Problems: estimates that failed or timed out, and entries flagged as likely typos.
     5. Link to A7 for the day's reports and to A2 for the board.
   - **Admin preview:** a `Send test digest now` button in the admin area for any chosen date, sending to `DIGEST_TO` only.
+- **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, age band, and a status (`new`, `contacted`, `added`, `declined`). Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
 
 ## 6. Data model (minimum)
 
-- `testers` (id, code, first_name, token, age_band, sex, weight_kg, goal, focus_areas, targets json, status, start_date — this tester's own day 1, created_at)
+- `testers` (id, code, first_name, token, age_band, sex, weight_kg, goal, focus_areas, targets json, status, start_date — this tester's own day 1, include_in_results bool, created_at)
 - `consents` (tester_id, text_version, agreed_at)
 - `meals` (id, tester_id, date, slot, entry_type photo or described, initial_estimate json — the estimate as first logged, never overwritten, items json, kcal_low, kcal_high, kcal_best, protein, carbs, fibre ranges, confidence, confidence_reasons, question, answer, picked_option, corrected bool, logged_by, is_practice, opened_at, closed_at)
 - `refills` (tester_id, meal_id, text, kcal_low/high/best before and after, is_late, created_at)
 - `activities` (tester_id, date, type, minutes, intensity, steps, kcal_burned, is_rough)
 - `day_status` (tester_id, date, finished_early bool, report_viewed_at, water_not_sent, activity_not_sent, water_ml — a running total for the day, not a separate log table)
-- `dinner_checks` (tester_id, date, meal_id, counts json, text, inside_range nullable)
-- `deposits` (tester_id, offered_at, status, claimed_at, confirmed_at, refund_requested_at, refunded_at)
+- `dinner_checks` (tester_id, date, meal_id nullable — see T8, counts json, text, inside_range nullable until the admin confirms in A4)
+- `deposits` (tester_id, offered_at, status, claimed_at, declined_at, confirmed_at, refund_requested_at, refunded_at) — one row per tester, created the first time the founding-offer card renders
 - `survey_responses` (tester_id, answers json, submitted_at)
+- `signups` (tester_id, first_name, age_band, status, created_at) — one row per `/join` submission, for A9
 - `spot_checks` (tester_id, meal_id, reference_kcal, source, created_at) — an admin-entered known calorie figure, checked against both the current and the initial estimate
 - `events` (tester_id, name, props json, at) for screen views and taps
 - `digest_log` (date, sent_at, status) — not tester-scoped, so not part of the tester delete batch
@@ -291,7 +296,7 @@ This is a refill for the same meal. Current estimate: <JSON>. Refill: "<text>". 
 3. **B3, 8 December:** T5 refills, T6 water and activity. Run the 20 home meals through the alpha itself as the accuracy check, and tune the prompt if needed.
 4. **B4, 9 December:** T7 report and tips, A2 board, A3 tester detail with log for tester, A7 tester reports, A8 nightly digest email with Vercel Cron and Resend.
 5. **B6, 8 December (small addition, ahead of B5):** rolling per-tester 7-day windows and the public `/join` sign-up page, replacing the single fixed test window everywhere a fixed date was used.
-6. **B5, 10 December morning:** T8 set-day cards, survey, A4 to A6, CSV export.
+6. **B5, 8 December:** T8 set-day cards (dinner check, founding offer, survey), T9 About with delete-my-data, A4 to A6 (including CSV export and the include-in-results toggle), A9 sign-ups.
 7. **Go or no-go, 10 December midday:** run the checklist below on Abhijit's iPhone and one Android phone. If it passes, send links with the welcome note. If not, start on WhatsApp on 11 December and move testers to the link on day 3.
 
 ## 11. Go or no-go checklist
@@ -309,6 +314,9 @@ This is a refill for the same meal. Current estimate: <JSON>. Refill: "<text>". 
 - Two testers with different start dates each see their own correct day number, practice boundary and report range; the board and digest show each at their own day; `/join` signs a new tester straight in with the right default start date.
 - No photo is stored anywhere (check the database, logs and storage).
 - Alpha and beta copy visible on the welcome screen, header and report footer.
+- Each T8 card can be previewed via the admin-only override; the founding offer's UPI button and copy-to-clipboard fallback both work; "I've paid" and "Not for me" each record correctly and A5 shows the right status through to refunded.
+- A "delete my data" request from T9 shows up on A1, and deleting a tester there (typed-code confirmation) removes every row in every tester-linked table.
+- A6 shows correct, different numbers with demo testers included vs excluded, and every CSV export opens cleanly in a spreadsheet app.
 
 ## 12. Out of scope for the alpha
 

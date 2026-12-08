@@ -1,7 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createTester, nextSignupCode, listTesters } from "@/lib/data";
+import { createTester, nextSignupCode, listTesters, createSignup } from "@/lib/data";
 import { todayIST, latestStartDate } from "@/lib/date";
 
 const MAX_SIGNUPS = 40;
@@ -25,5 +25,6 @@ export async function joinAction(formData: FormData) {
 
   const code = await nextSignupCode();
   const tester = await createTester(code, firstName, ageBand);
+  await createSignup(tester.id, firstName, ageBand);
   redirect(`/t/${tester.token}`);
 }

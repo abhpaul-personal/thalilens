@@ -6,9 +6,11 @@ import {
   getDayStatus,
   listRefillsForMeal,
   listEventsByNameOnDate,
+  countSignupsOnDate,
+  listAllDeposits,
 } from "@/lib/data";
 import { SLOTS } from "@/lib/slots";
-import { addDaysIST, istDateRangeUtc, dayOfTestFor, isFinishedFor } from "@/lib/date";
+import { addDaysIST, istDateRangeUtc, dayOfTestFor, isFinishedFor, testWindowStart } from "@/lib/date";
 import { TYPO_FLAG_MINUTES_PER_DAY } from "@/lib/met";
 
 const SLOT_ABBR: Record<string, string> = {
@@ -89,6 +91,19 @@ export async function buildDigest(date: string): Promise<DigestData> {
 
   const typoFlags = perTester.filter((p) => p.totalActivityMinutes > TYPO_FLAG_MINUTES_PER_DAY);
   const failedEvents = await listEventsByNameOnDate("estimate_failed", istDateRangeUtc(date));
+  const newSignupsToday = await countSignupsOnDate(istDateRangeUtc(date));
+
+  // Deposits only exist from day 6 of the earliest-starting tester onward
+  // (the founding offer's first possible day) — before that, nothing has
+  // been offered yet, so show the "not yet open" message instead of zeros.
+  const depositsOpenFrom = addDaysIST(testWindowStart(), 5);
+  const allDeposits = date >= depositsOpenFrom ? await listAllDeposits() : [];
+  const depositsLine =
+    date < depositsOpenFrom
+      ? "not yet open (opens 16 Dec)"
+      : `${allDeposits.filter((d) => d.deposit.status === "claimed" || d.deposit.status === "confirmed").length} claimed, ${
+          allDeposits.filter((d) => d.deposit.status === "confirmed").length
+        } confirmed, of ${allDeposits.length} offered`;
 
   const describedDaysLine = perTester
     .filter((p) => p.describedDays > 0)
@@ -100,7 +115,8 @@ export async function buildDigest(date: string): Promise<DigestData> {
   lines.push(`Active today: ${activeToday.length} of ${testers.length} testers`);
   lines.push(`On track for 5 of 7 photo days: ${onTrackCount} of ${testers.length}`);
   lines.push(`Today's weakest slot: ${weakestSlot.slot.label} (${weakestSlot.count} testers)`);
-  lines.push(`Deposits so far: not yet open (opens 16 Dec)`);
+  lines.push(`Deposits so far: ${depositsLine}`);
+  lines.push(`New sign-ups today: ${newSignupsToday}`);
   lines.push(`Described-entry days: ${describedDaysLine || "none"}`);
   lines.push("");
   lines.push("Nudge — nothing logged today:");

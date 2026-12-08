@@ -9,6 +9,10 @@ import {
   activities,
   spotChecks,
   digestLog,
+  dinnerChecks,
+  deposits,
+  surveyResponses,
+  signups,
 } from "@/lib/db/schema";
 import { eq, and, gte, lte, lt, desc } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -22,6 +26,12 @@ export async function listTesters() {
   return db.select().from(testers).orderBy(testers.createdAt);
 }
 
+// Demo testers and Abhijit's own internal test codes (T01-T09) are excluded
+// from A6 results by default (B5 item 4) — everyone else counts by default.
+function defaultIncludeInResults(code: string): boolean {
+  return code !== "DEMO1" && code !== "DEMO2" && !code.startsWith("T0");
+}
+
 export async function createTester(
   code: string,
   firstName: string,
@@ -31,7 +41,23 @@ export async function createTester(
   const token = nanoid(22);
   const [row] = await db
     .insert(testers)
-    .values({ code, firstName, token, ageBand, startDate: startDate ?? defaultStartDate(todayIST()) })
+    .values({
+      code,
+      firstName,
+      token,
+      ageBand,
+      startDate: startDate ?? defaultStartDate(todayIST()),
+      includeInResults: defaultIncludeInResults(code),
+    })
+    .returning();
+  return row;
+}
+
+export async function setTesterIncludeInResults(testerId: string, includeInResults: boolean) {
+  const [row] = await db
+    .update(testers)
+    .set({ includeInResults })
+    .where(eq(testers.id, testerId))
     .returning();
   return row;
 }
@@ -136,13 +162,17 @@ export async function setTesterStatus(testerId: string, status: "active" | "paus
 
 // Permanently removes a tester and every row referencing them, atomically.
 // Each table a tester's data can live in (as of the current schema) is
-// listed here; a later build step that adds a new per-tester table
-// (dinner_checks, deposits, survey_responses) must add a matching delete to
-// this batch. refills references meals, so it must be deleted first.
+// listed here; a later build step that adds a new per-tester table must add
+// a matching delete to this batch. refills/dinner_checks reference meals,
+// so they must be deleted before meals.
 export async function deleteTesterCompletely(testerId: string) {
   await db.batch([
     db.delete(events).where(eq(events.testerId, testerId)),
     db.delete(spotChecks).where(eq(spotChecks.testerId, testerId)),
+    db.delete(dinnerChecks).where(eq(dinnerChecks.testerId, testerId)),
+    db.delete(deposits).where(eq(deposits.testerId, testerId)),
+    db.delete(surveyResponses).where(eq(surveyResponses.testerId, testerId)),
+    db.delete(signups).where(eq(signups.testerId, testerId)),
     db.delete(refills).where(eq(refills.testerId, testerId)),
     db.delete(activities).where(eq(activities.testerId, testerId)),
     db.delete(meals).where(eq(meals.testerId, testerId)),
@@ -175,6 +205,15 @@ export async function listAllMealsForTester(testerId: string) {
     .from(meals)
     .where(eq(meals.testerId, testerId))
     .orderBy(desc(meals.openedAt));
+}
+
+// A6 results, computed across every tester at once.
+export async function listAllMeals() {
+  return db.select().from(meals);
+}
+
+export async function listAllRefills() {
+  return db.select().from(refills);
 }
 
 export async function createMeal(params: {
@@ -457,4 +496,234 @@ export async function listEventsByNameOnDate(
     .select()
     .from(events)
     .where(and(eq(events.name, name), gte(events.at, range.start), lt(events.at, range.end)));
+}
+
+// --- T8 dinner check / A4 (B5) ---
+
+export async function getDinnerCheckForDate(testerId: string, date: string) {
+  const [row] = await db
+    .select()
+    .from(dinnerChecks)
+    .where(and(eq(dinnerChecks.testerId, testerId), eq(dinnerChecks.date, date)));
+  return row ?? null;
+}
+
+export async function createDinnerCheck(params: {
+  testerId: string;
+  date: string;
+  mealId: string | null;
+  counts: { roti: number; katoriDal: number; katoriSabzi: number; katoriRice: number; spoonGheeOrOil: number };
+  text: string;
+  referenceKcal: number;
+}) {
+  const [row] = await db
+    .insert(dinnerChecks)
+    .values({
+      testerId: params.testerId,
+      date: params.date,
+      mealId: params.mealId,
+      counts: params.counts,
+      text: params.text,
+    })
+    .returning();
+  if (params.mealId) {
+    await createSpotCheck({
+      testerId: params.testerId,
+      mealId: params.mealId,
+      referenceKcal: params.referenceKcal,
+      source: "tester count",
+    });
+  }
+  return row;
+}
+
+export async function listAllDinnerChecks() {
+  return db
+    .select({
+      check: dinnerChecks,
+      tester: testers,
+      meal: meals,
+    })
+    .from(dinnerChecks)
+    .innerJoin(testers, eq(dinnerChecks.testerId, testers.id))
+    .leftJoin(meals, eq(dinnerChecks.mealId, meals.id))
+    .orderBy(desc(dinnerChecks.createdAt));
+}
+
+export async function confirmDinnerCheckInsideRange(id: string, insideRange: boolean) {
+  const [row] = await db
+    .update(dinnerChecks)
+    .set({ insideRange })
+    .where(eq(dinnerChecks.id, id))
+    .returning();
+  return row;
+}
+
+// --- T8 founding offer / A5 deposits (B5) ---
+
+export async function getDepositForTester(testerId: string) {
+  const [row] = await db.select().from(deposits).where(eq(deposits.testerId, testerId));
+  return row ?? null;
+}
+
+// Idempotent: called every time the founding-offer card renders, so
+// "offered" counts are accurate even if the tester never taps a button.
+export async function recordDepositOffered(testerId: string) {
+  const existing = await getDepositForTester(testerId);
+  if (existing) return existing;
+  const [row] = await db.insert(deposits).values({ testerId }).onConflictDoNothing().returning();
+  return row ?? (await getDepositForTester(testerId))!;
+}
+
+export async function recordDepositClaim(testerId: string) {
+  await recordDepositOffered(testerId);
+  const [row] = await db
+    .update(deposits)
+    .set({ status: "claimed", claimedAt: new Date() })
+    .where(eq(deposits.testerId, testerId))
+    .returning();
+  return row;
+}
+
+export async function recordDepositDecline(testerId: string) {
+  await recordDepositOffered(testerId);
+  const [row] = await db
+    .update(deposits)
+    .set({ status: "declined", declinedAt: new Date() })
+    .where(eq(deposits.testerId, testerId))
+    .returning();
+  return row;
+}
+
+export async function confirmDepositReceived(testerId: string) {
+  const [row] = await db
+    .update(deposits)
+    .set({ status: "confirmed", confirmedAt: new Date() })
+    .where(eq(deposits.testerId, testerId))
+    .returning();
+  return row;
+}
+
+export async function requestDepositRefund(testerId: string) {
+  const [row] = await db
+    .update(deposits)
+    .set({ status: "refund_requested", refundRequestedAt: new Date() })
+    .where(eq(deposits.testerId, testerId))
+    .returning();
+  return row;
+}
+
+export async function markDepositRefunded(testerId: string) {
+  const [row] = await db
+    .update(deposits)
+    .set({ status: "refunded", refundedAt: new Date() })
+    .where(eq(deposits.testerId, testerId))
+    .returning();
+  return row;
+}
+
+export async function listAllDeposits() {
+  return db
+    .select({ deposit: deposits, tester: testers })
+    .from(deposits)
+    .innerJoin(testers, eq(deposits.testerId, testers.id))
+    .orderBy(desc(deposits.offeredAt));
+}
+
+// --- T8 survey (B5) ---
+
+export async function getSurveyResponse(testerId: string) {
+  const [row] = await db.select().from(surveyResponses).where(eq(surveyResponses.testerId, testerId));
+  return row ?? null;
+}
+
+export async function createSurveyResponse(
+  testerId: string,
+  answers: {
+    reportUsefulness: number;
+    hardestSlot: string;
+    hardestSlotWhy: string;
+    wouldPay: "Yes" | "Maybe" | "No";
+    wouldPayWhy: string;
+    usedRefills: "Yes easy" | "Yes but fiddly" | "No";
+    changeFirst: string;
+  }
+) {
+  const existing = await getSurveyResponse(testerId);
+  if (existing) return existing;
+  const [row] = await db
+    .insert(surveyResponses)
+    .values({ testerId, answers })
+    .onConflictDoNothing()
+    .returning();
+  return row ?? (await getSurveyResponse(testerId));
+}
+
+export async function listAllSurveyResponses() {
+  return db
+    .select({ response: surveyResponses, tester: testers })
+    .from(surveyResponses)
+    .innerJoin(testers, eq(surveyResponses.testerId, testers.id));
+}
+
+// --- A9 sign-ups (B5) ---
+
+export async function createSignup(testerId: string, firstName: string, ageBand?: string) {
+  await db.insert(signups).values({ testerId, firstName, ageBand }).onConflictDoNothing();
+}
+
+export async function listAllSignups() {
+  return db
+    .select({ signup: signups, tester: testers })
+    .from(signups)
+    .innerJoin(testers, eq(signups.testerId, testers.id))
+    .orderBy(desc(signups.createdAt));
+}
+
+export async function countSignupsOnDate(range: { start: Date; end: Date }) {
+  const rows = await db
+    .select({ id: signups.id })
+    .from(signups)
+    .where(and(gte(signups.createdAt, range.start), lt(signups.createdAt, range.end)));
+  return rows.length;
+}
+
+export async function updateSignupStatus(id: string, status: string) {
+  const [row] = await db.update(signups).set({ status }).where(eq(signups.id, id)).returning();
+  return row;
+}
+
+// --- T9 "Delete my data" request (B5) ---
+//
+// Reuses the existing events table (tester-scoped, already in the delete
+// batch) instead of a new table: a request is just an event name, and
+// "handled" is a second event rather than a status column.
+
+export async function requestDataDeletion(testerId: string) {
+  await logEvent(testerId, "delete_data_requested");
+}
+
+export async function acknowledgeDataDeletionRequest(testerId: string) {
+  await logEvent(testerId, "delete_data_handled");
+}
+
+export async function listPendingDataDeletionRequests() {
+  const requested = await db
+    .select({ testerId: events.testerId, at: events.at })
+    .from(events)
+    .where(eq(events.name, "delete_data_requested"))
+    .orderBy(desc(events.at));
+  const handled = await db
+    .select({ testerId: events.testerId })
+    .from(events)
+    .where(eq(events.name, "delete_data_handled"));
+  const handledSet = new Set(handled.map((h) => h.testerId));
+  const seen = new Set<string>();
+  const pending: { testerId: string; at: Date }[] = [];
+  for (const r of requested) {
+    if (!r.testerId || handledSet.has(r.testerId) || seen.has(r.testerId)) continue;
+    seen.add(r.testerId);
+    pending.push({ testerId: r.testerId, at: r.at });
+  }
+  return pending;
 }

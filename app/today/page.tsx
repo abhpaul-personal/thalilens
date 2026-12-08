@@ -1,12 +1,24 @@
 import { redirect } from "next/navigation";
-import { getTesterToken } from "@/lib/auth";
+import { getTesterToken, isAdminSession } from "@/lib/auth";
 import {
   getTesterByToken,
   listMealsForDate,
   getDayStatus,
   listActivitiesForDate,
+  getDinnerCheckForDate,
+  recordDepositOffered,
+  getSurveyResponse,
 } from "@/lib/data";
-import { todayIST, dayOfTestFor, isBeforeStartFor } from "@/lib/date";
+import {
+  todayIST,
+  dayOfTestFor,
+  isBeforeStartFor,
+  minutesSinceMidnightIST,
+  DINNER_CHECK_FALLBACK_MINUTES_IST,
+  dinnerCheckDatesFor,
+  foundingOfferDateFor,
+  surveyDateFor,
+} from "@/lib/date";
 import { formatLongDate } from "@/lib/format";
 import { SLOTS } from "@/lib/slots";
 import { Screen } from "@/components/ui/Screen";
@@ -17,9 +29,19 @@ import { MealSlotCard } from "@/components/MealSlotCard";
 import { WaterCard } from "@/components/WaterCard";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FinishDayButton } from "@/components/FinishDayButton";
+import { DinnerCheckCard } from "@/components/DinnerCheckCard";
+import { FoundingOfferCard } from "@/components/FoundingOfferCard";
+import { SurveyCard } from "@/components/SurveyCard";
+import { upiPaymentLink, upiId } from "@/lib/upi";
 import Link from "next/link";
 
-export default async function TodayPage() {
+export default async function TodayPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ previewDay?: string }>;
+}) {
+  const { previewDay: rawPreviewDay } = await searchParams;
+
   const token = await getTesterToken();
   if (!token) redirect("/link-needed");
   const tester = await getTesterByToken(token);
@@ -34,6 +56,48 @@ export default async function TodayPage() {
   const dayStatus = await getDayStatus(tester.id, today);
   const todaysActivities = await listActivitiesForDate(tester.id, today);
   const targets = tester.targets as Record<string, number> | null;
+
+  // Admin-only preview of T8's set-day cards (SPEC.md B5 item 5), same
+  // mechanism as the refill and report testing aids: ignored unless an
+  // admin session cookie is present, so testers can never force this.
+  const isAdmin = await isAdminSession();
+  const previewDay = isAdmin && rawPreviewDay ? Number(rawPreviewDay) : null;
+
+  let showDinnerCheck = false;
+  let showFoundingOffer = false;
+  let showSurvey = false;
+  let foundingOfferStatus: "offered" | "claimed" | "declined" | "confirmed" | "refund_requested" | "refunded" =
+    "offered";
+  let surveyAlreadySubmitted = false;
+
+  if (tester.startDate) {
+    const [dinner3, dinner6] = dinnerCheckDatesFor(tester.startDate);
+    const offerDate = foundingOfferDateFor(tester.startDate);
+    const surveyDate = surveyDateFor(tester.startDate);
+
+    const isDinnerCheckDay = previewDay !== null ? previewDay === 3 || previewDay === 6 : today === dinner3 || today === dinner6;
+    const isFoundingOfferDay = previewDay !== null ? previewDay === 6 : today === offerDate;
+    const isSurveyDay = previewDay !== null ? previewDay === 8 : today >= surveyDate;
+
+    if (isDinnerCheckDay) {
+      const dinnerLogged = meals.some((m) => m.slot === "dinner");
+      const afterNine = minutesSinceMidnightIST() >= DINNER_CHECK_FALLBACK_MINUTES_IST;
+      const existingCheck = previewDay === null ? await getDinnerCheckForDate(tester.id, today) : null;
+      showDinnerCheck = (previewDay !== null || dinnerLogged || afterNine) && !existingCheck;
+    }
+
+    if (isFoundingOfferDay) {
+      const deposit = previewDay !== null ? null : await recordDepositOffered(tester.id);
+      foundingOfferStatus = (deposit?.status as typeof foundingOfferStatus) ?? "offered";
+      showFoundingOffer = true;
+    }
+
+    if (isSurveyDay) {
+      const existingSurvey = previewDay === null ? await getSurveyResponse(tester.id) : null;
+      surveyAlreadySubmitted = Boolean(existingSurvey);
+      showSurvey = true;
+    }
+  }
 
   return (
     <Screen>
@@ -86,6 +150,14 @@ export default async function TodayPage() {
         }))}
       />
 
+      {showDinnerCheck && <DinnerCheckCard />}
+
+      {showFoundingOffer && (
+        <FoundingOfferCard upiLink={upiPaymentLink()} upiIdText={upiId()} status={foundingOfferStatus} />
+      )}
+
+      {showSurvey && <SurveyCard alreadySubmitted={surveyAlreadySubmitted} />}
+
       <Card>
         <div className="flex items-center justify-between mb-1">
           <Label>Report</Label>
@@ -96,6 +168,10 @@ export default async function TodayPage() {
           View report
         </Link>
       </Card>
+
+      <Link href="/about" className="text-[13px] text-ink-2 underline self-center">
+        About ThaliLens Alpha
+      </Link>
     </Screen>
   );
 }

@@ -2,9 +2,22 @@
 
 import { redirect } from "next/navigation";
 import { getTesterToken } from "@/lib/auth";
-import { getTesterByToken, adjustWater, addActivity, markDayFinished, logEvent } from "@/lib/data";
+import {
+  getTesterByToken,
+  adjustWater,
+  addActivity,
+  markDayFinished,
+  logEvent,
+  listMealsForDate,
+  createDinnerCheck,
+  recordDepositClaim,
+  recordDepositDecline,
+  createSurveyResponse,
+  requestDataDeletion,
+} from "@/lib/data";
 import { todayIST } from "@/lib/date";
 import { computeCaloriesBurned } from "@/lib/met";
+import { computeDinnerReferenceKcal, type DinnerCounts } from "@/lib/dinner";
 
 const WATER_GLASS_ML = 250;
 
@@ -59,5 +72,63 @@ export async function finishDayAction() {
   const date = todayIST();
   await markDayFinished(tester.id, date);
   await logEvent(tester.id, "day_finished", { date });
+  return { ok: true as const };
+}
+
+// T8 dinner check. Links to today's dinner meal if one was already logged;
+// otherwise the counts are still saved against this date with no meal to
+// compare against (the check can fire at 21:00 even if dinner was never
+// logged — see lib/db/schema.ts dinnerChecks.mealId).
+export async function submitDinnerCheckAction(counts: DinnerCounts, text: string) {
+  const tester = await requireActiveTester();
+  const date = todayIST();
+  const [dinnerMeal] = await listMealsForDate(tester.id, date).then((meals) =>
+    meals.filter((m) => m.slot === "dinner")
+  );
+  const referenceKcal = computeDinnerReferenceKcal(counts);
+  await createDinnerCheck({
+    testerId: tester.id,
+    date,
+    mealId: dinnerMeal?.id ?? null,
+    counts,
+    text,
+    referenceKcal,
+  });
+  await logEvent(tester.id, "dinner_check_submitted", { date });
+  return { ok: true as const };
+}
+
+export async function claimFoundingOfferAction() {
+  const tester = await requireActiveTester();
+  await recordDepositClaim(tester.id);
+  await logEvent(tester.id, "founding_offer_claimed");
+  return { ok: true as const };
+}
+
+export async function declineFoundingOfferAction() {
+  const tester = await requireActiveTester();
+  await recordDepositDecline(tester.id);
+  await logEvent(tester.id, "founding_offer_declined");
+  return { ok: true as const };
+}
+
+export async function submitSurveyAction(answers: {
+  reportUsefulness: number;
+  hardestSlot: string;
+  hardestSlotWhy: string;
+  wouldPay: "Yes" | "Maybe" | "No";
+  wouldPayWhy: string;
+  usedRefills: "Yes easy" | "Yes but fiddly" | "No";
+  changeFirst: string;
+}) {
+  const tester = await requireActiveTester();
+  await createSurveyResponse(tester.id, answers);
+  await logEvent(tester.id, "survey_submitted");
+  return { ok: true as const };
+}
+
+export async function requestDataDeletionAction() {
+  const tester = await requireActiveTester();
+  await requestDataDeletion(tester.id);
   return { ok: true as const };
 }

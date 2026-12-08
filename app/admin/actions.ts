@@ -9,6 +9,7 @@ import {
   getTesterByCode,
   setTesterStatus,
   updateTesterStartDate,
+  setTesterIncludeInResults,
   deleteTesterCompletely,
   createMeal,
   correctMealItems,
@@ -16,6 +17,12 @@ import {
   mealRowToEstimate,
   addActivity,
   adjustWater,
+  confirmDinnerCheckInsideRange,
+  confirmDepositReceived,
+  requestDepositRefund,
+  markDepositRefunded,
+  updateSignupStatus,
+  acknowledgeDataDeletionRequest,
 } from "@/lib/data";
 import { buildDigest } from "@/lib/digest";
 import { addDaysIST, todayIST } from "@/lib/date";
@@ -40,6 +47,49 @@ export async function setTesterStartDateAction(testerId: string, startDate: stri
   await updateTesterStartDate(testerId, startDate);
   revalidatePath("/admin");
   return { ok: true as const };
+}
+
+export async function setTesterIncludeInResultsAction(testerId: string, include: boolean) {
+  if (!testerId) return;
+  await setTesterIncludeInResults(testerId, include);
+  revalidatePath("/admin");
+  revalidatePath("/admin/results");
+}
+
+export async function confirmDinnerCheckAction(id: string, insideRange: boolean) {
+  if (!id) return;
+  await confirmDinnerCheckInsideRange(id, insideRange);
+  revalidatePath("/admin/dinner-checks");
+}
+
+export async function confirmDepositReceivedAction(testerId: string) {
+  if (!testerId) return;
+  await confirmDepositReceived(testerId);
+  revalidatePath("/admin/deposits");
+}
+
+export async function requestDepositRefundAction(testerId: string) {
+  if (!testerId) return;
+  await requestDepositRefund(testerId);
+  revalidatePath("/admin/deposits");
+}
+
+export async function markDepositRefundedAction(testerId: string) {
+  if (!testerId) return;
+  await markDepositRefunded(testerId);
+  revalidatePath("/admin/deposits");
+}
+
+export async function updateSignupStatusAction(id: string, status: string) {
+  if (!id) return;
+  await updateSignupStatus(id, status);
+  revalidatePath("/admin/signups");
+}
+
+export async function acknowledgeDataDeletionRequestAction(testerId: string) {
+  if (!testerId) return;
+  await acknowledgeDataDeletionRequest(testerId);
+  revalidatePath("/admin");
 }
 
 export async function resetTokenAction(testerId: string) {

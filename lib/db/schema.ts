@@ -27,6 +27,11 @@ export const testers = pgTable("testers", {
   // This tester's own day 1 (B6: rolling per-tester 7-day windows). Nullable
   // only until the first migration backfills existing testers.
   startDate: date("start_date"),
+  // B5 item 4: whether A6 results counts this tester. Set explicitly at
+  // creation (not just the column default) — DEMO1/DEMO2 and any code
+  // starting with T0 (Abhijit's own internal test accounts) default to
+  // false; every other tester defaults to true. Editable any time in A1.
+  includeInResults: boolean("include_in_results").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -149,6 +154,85 @@ export const spotChecks = pgTable("spot_checks", {
     .references(() => meals.id),
   referenceKcal: integer("reference_kcal").notNull(),
   source: text("source").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// T8 dinner check (B5), day 3 and day 6 of the tester's own window. mealId
+// is nullable: the check can fire at 21:00 even when dinner was never
+// logged, in which case there is nothing to compare against and A4 shows
+// "no meal logged" instead of a range.
+export const dinnerChecks = pgTable("dinner_checks", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  testerId: uuid("tester_id")
+    .notNull()
+    .references(() => testers.id),
+  date: date("date").notNull(),
+  mealId: uuid("meal_id").references(() => meals.id),
+  counts: jsonb("counts").$type<{
+    roti: number;
+    katoriDal: number;
+    katoriSabzi: number;
+    katoriRice: number;
+    spoonGheeOrOil: number;
+  }>().notNull(),
+  text: text("text").notNull().default(""),
+  // The admin's own confirmed yes/no (A4) — separate from the automatic
+  // inside/outside-range read on the linked spot_checks row, which is only
+  // a suggestion.
+  insideRange: boolean("inside_range"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// T8 founding offer (B5), day 6. One row per tester, created the first time
+// the card is shown (so "offered" counts are accurate even if the tester
+// never taps a button), then updated as they respond and as the admin
+// manages the real-world UPI payment.
+export const deposits = pgTable("deposits", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  testerId: uuid("tester_id")
+    .notNull()
+    .references(() => testers.id)
+    .unique(),
+  status: text("status").notNull().default("offered"),
+  offeredAt: timestamp("offered_at", { withTimezone: true }).notNull().defaultNow(),
+  claimedAt: timestamp("claimed_at", { withTimezone: true }),
+  declinedAt: timestamp("declined_at", { withTimezone: true }),
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true }),
+  refundedAt: timestamp("refunded_at", { withTimezone: true }),
+});
+
+// T8 survey (B5), day 8. One row per tester.
+export const surveyResponses = pgTable("survey_responses", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  testerId: uuid("tester_id")
+    .notNull()
+    .references(() => testers.id)
+    .unique(),
+  answers: jsonb("answers").$type<{
+    reportUsefulness: number;
+    hardestSlot: string;
+    hardestSlotWhy: string;
+    wouldPay: "Yes" | "Maybe" | "No";
+    wouldPayWhy: string;
+    usedRefills: "Yes easy" | "Yes but fiddly" | "No";
+    changeFirst: string;
+  }>().notNull(),
+  submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+// A9: one row per /join submission (B5). Since /join creates the tester and
+// signs them in immediately, every row starts "added" — the status is the
+// admin's own follow-up tracking, not a pipeline gate.
+export const signups = pgTable("signups", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  testerId: uuid("tester_id")
+    .notNull()
+    .references(() => testers.id)
+    .unique(),
+  firstName: text("first_name").notNull(),
+  ageBand: text("age_band"),
+  status: text("status").notNull().default("added"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

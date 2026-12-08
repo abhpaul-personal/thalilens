@@ -30,6 +30,9 @@ export function minutesSinceMidnightIST(): number {
 
 export const REPORT_UNLOCK_MINUTES_IST = 21 * 60 + 30;
 
+// T8 dinner check fires after dinner is logged, or after this time if not.
+export const DINNER_CHECK_FALLBACK_MINUTES_IST = 21 * 60;
+
 // The UTC instant range covering one Asia/Kolkata calendar day, for filtering
 // timestamp columns (e.g. events.at) by an IST date string.
 export function istDateRangeUtc(dateStr: string): { start: Date; end: Date } {
