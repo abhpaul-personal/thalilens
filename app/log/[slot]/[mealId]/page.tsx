@@ -37,6 +37,7 @@ export default async function MealDetailPage({
       <MealDetail
         meal={{
           id: meal.id,
+          slot: meal.slot,
           items: meal.items,
           kcalLow: meal.kcalLow,
           kcalHigh: meal.kcalHigh,

@@ -11,7 +11,10 @@ import {
   addActivity,
   createSpotCheck,
   logEvent,
+  deleteMeal,
+  moveMealToSlot,
 } from "@/lib/data";
+import { isValidSlot } from "@/lib/slots";
 import { estimateMeal, estimateMealFromDescription, applyRefill, EstimateError } from "@/lib/ai/estimate";
 import { computeCaloriesBurned } from "@/lib/met";
 
@@ -125,6 +128,29 @@ export async function adminAddActivityAction(params: {
     isRough,
     loggedBy: "admin",
   });
+  revalidatePath(`/admin/testers/${params.testerCode}`);
+  return { ok: true as const };
+}
+
+export async function adminDeleteMealAction(params: { testerCode: string; mealId: string }) {
+  const tester = await requireTester(params.testerCode);
+  const meal = await getMealById(params.mealId);
+  if (!meal || meal.testerId !== tester.id) return { error: "Meal not found." };
+
+  await deleteMeal(params.mealId);
+  await logEvent(tester.id, "meal_deleted", { date: meal.date, slot: meal.slot, deletedBy: "admin" });
+  revalidatePath(`/admin/testers/${params.testerCode}`);
+  return { ok: true as const };
+}
+
+export async function adminMoveMealAction(params: { testerCode: string; mealId: string; slot: string }) {
+  const tester = await requireTester(params.testerCode);
+  if (!isValidSlot(params.slot)) return { error: "Invalid slot." };
+  const meal = await getMealById(params.mealId);
+  if (!meal || meal.testerId !== tester.id) return { error: "Meal not found." };
+
+  await moveMealToSlot(params.mealId, params.slot);
+  await logEvent(tester.id, "meal_moved", { mealId: params.mealId, slot: params.slot });
   revalidatePath(`/admin/testers/${params.testerCode}`);
   return { ok: true as const };
 }

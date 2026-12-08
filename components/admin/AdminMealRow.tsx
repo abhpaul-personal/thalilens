@@ -1,8 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { adminAddRefillAction, adminSaveSpotCheckAction } from "@/app/admin/testers/[testerCode]/actions";
+import { useRouter } from "next/navigation";
+import {
+  adminAddRefillAction,
+  adminSaveSpotCheckAction,
+  adminDeleteMealAction,
+  adminMoveMealAction,
+} from "@/app/admin/testers/[testerCode]/actions";
 import type { MealEstimate } from "@/lib/ai/estimate";
+import { SLOTS } from "@/lib/slots";
 
 const SPOT_CHECK_SOURCES = ["weighed", "label", "tester count", "nutritionist"];
 
@@ -65,6 +72,11 @@ export function AdminMealRow({
   const [source, setSource] = useState(SPOT_CHECK_SOURCES[0]);
   const [checkBusy, setCheckBusy] = useState(false);
 
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [moveBusy, setMoveBusy] = useState(false);
+  const router = useRouter();
+
   async function submitRefill() {
     if (!refillText.trim() || refillBusy) return;
     setRefillBusy(true);
@@ -73,6 +85,18 @@ export function AdminMealRow({
     if (result.error) setRefillError(result.error);
     else setRefillText("");
     setRefillBusy(false);
+  }
+
+  async function handleDelete() {
+    setDeleteBusy(true);
+    await adminDeleteMealAction({ testerCode, mealId: meal.id });
+    router.refresh();
+  }
+
+  async function handleMove(newSlot: string) {
+    setMoveBusy(true);
+    await adminMoveMealAction({ testerCode, mealId: meal.id, slot: newSlot });
+    router.refresh();
   }
 
   async function submitSpotCheck() {
@@ -86,11 +110,57 @@ export function AdminMealRow({
 
   return (
     <div className="border-b border-line pb-4 last:border-0">
-      <p className="text-[15px] font-semibold">
-        {meal.date} · {meal.slot} ({meal.entryType}
-        {meal.loggedBy === "admin" ? ", logged by admin" : ""}
-        {meal.corrected ? ", corrected" : ""})
-      </p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-[15px] font-semibold">
+          {meal.date} · {meal.slot} ({meal.entryType}
+          {meal.loggedBy === "admin" ? ", logged by admin" : ""}
+          {meal.corrected ? ", corrected" : ""})
+        </p>
+        <div className="flex items-center gap-2 shrink-0">
+          <select
+            value=""
+            disabled={moveBusy}
+            onChange={(e) => e.target.value && handleMove(e.target.value)}
+            className="bg-bg border border-line rounded-[10px] px-2 py-1 text-[12px]"
+          >
+            <option value="">Move to…</option>
+            {SLOTS.filter((s) => s.slug !== meal.slot).map((s) => (
+              <option key={s.slug} value={s.slug}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => setShowDeleteConfirm(true)}
+            className="text-[12px] text-alert underline"
+          >
+            Delete
+          </button>
+        </div>
+      </div>
+      {showDeleteConfirm && (
+        <div className="mt-2 rounded-[10px] bg-bg border border-line p-2 flex items-center gap-3">
+          <p className="text-[13px]">
+            Delete this meal ({meal.kcalBest} kcal)? This can&apos;t be undone.
+          </p>
+          <button
+            type="button"
+            disabled={deleteBusy}
+            onClick={handleDelete}
+            className="rounded-full bg-alert text-white font-semibold text-[12px] px-3 py-1 disabled:opacity-50"
+          >
+            {deleteBusy ? "Deleting…" : "Delete"}
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowDeleteConfirm(false)}
+            className="text-[12px] text-ink-2 underline"
+          >
+            Cancel
+          </button>
+        </div>
+      )}
       <p className="text-[14px] text-ink-2 mt-1">
         Current: {meal.kcalLow}–{meal.kcalHigh} kcal (best {meal.kcalBest}), confidence {meal.confidence}
       </p>

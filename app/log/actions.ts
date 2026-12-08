@@ -11,7 +11,10 @@ import {
   addRefillToMeal,
   closeMeal,
   logEvent,
+  deleteMeal,
+  moveMealToSlot,
 } from "@/lib/data";
+import { isValidSlot } from "@/lib/slots";
 import { applyRefill } from "@/lib/ai/estimate";
 import type { MealEstimate } from "@/lib/ai/estimate";
 
@@ -109,5 +112,22 @@ export async function finishMealAction(mealId: string) {
   const { tester } = await requireOwnedMeal(mealId);
   await closeMeal(mealId);
   await logEvent(tester.id, "meal_finished", { mealId });
+  return { ok: true as const };
+}
+
+export async function deleteMealAction(mealId: string) {
+  const { tester, meal } = await requireOwnedMeal(mealId);
+  await deleteMeal(mealId);
+  // Deliberately no meal details (items, calories) in the event — just
+  // enough to see how often testers delete and start wondering why.
+  await logEvent(tester.id, "meal_deleted", { date: meal.date, slot: meal.slot, deletedBy: "tester" });
+  return { ok: true as const };
+}
+
+export async function moveMealAction(mealId: string, slot: string) {
+  const { tester } = await requireOwnedMeal(mealId);
+  if (!isValidSlot(slot)) return { error: "Invalid slot." };
+  await moveMealToSlot(mealId, slot);
+  await logEvent(tester.id, "meal_moved", { mealId, slot });
   return { ok: true as const };
 }

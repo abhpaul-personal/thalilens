@@ -291,6 +291,28 @@ export async function getMealById(mealId: string) {
   return row ?? null;
 }
 
+// Removes a meal and everything that only exists because of it (refills,
+// spot checks — which require a meal, so can't just be unlinked). A dinner
+// check is about the whole day, not just this meal, so it's unlinked
+// (mealId set to null) rather than deleted. Returns the meal as it was
+// right before deletion, for the caller's confirmation text and events.
+export async function deleteMeal(mealId: string) {
+  const meal = await getMealById(mealId);
+  if (!meal) return null;
+  await db.batch([
+    db.delete(refills).where(eq(refills.mealId, mealId)),
+    db.delete(spotChecks).where(eq(spotChecks.mealId, mealId)),
+    db.update(dinnerChecks).set({ mealId: null }).where(eq(dinnerChecks.mealId, mealId)),
+    db.delete(meals).where(eq(meals.id, mealId)),
+  ]);
+  return meal;
+}
+
+export async function moveMealToSlot(mealId: string, slot: string) {
+  const [row] = await db.update(meals).set({ slot }).where(eq(meals.id, mealId)).returning();
+  return row;
+}
+
 // Rebuilds a MealEstimate from a meal row's current (possibly already
 // refilled) columns, so applyRefill always sees the latest state, not the
 // original photo estimate (which stays frozen in initialEstimate).

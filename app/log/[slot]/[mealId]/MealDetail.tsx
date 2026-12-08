@@ -7,12 +7,14 @@ import { Chip } from "@/components/ui/Chip";
 import { Label } from "@/components/ui/Label";
 import { Bar } from "@/components/ui/Bar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
-import { addRefillAction, finishMealAction } from "../../actions";
+import { addRefillAction, finishMealAction, deleteMealAction, moveMealAction } from "../../actions";
+import { SLOTS, slotLabel } from "@/lib/slots";
 
 type Item = { name: string; portion: string; cooking?: string };
 
 type Meal = {
   id: string;
+  slot: string;
   items: Item[];
   kcalLow: number;
   kcalHigh: number;
@@ -59,6 +61,11 @@ export function MealDetail({
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [testMinutes, setTestMinutes] = useState<string>("");
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [moveBusy, setMoveBusy] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 15_000);
@@ -120,6 +127,24 @@ export function MealDetail({
   async function handleDone() {
     await finishMealAction(meal.id);
     router.push("/today");
+  }
+
+  async function handleDelete() {
+    setDeleteBusy(true);
+    await deleteMealAction(meal.id);
+    router.push("/today");
+  }
+
+  async function handleMove(newSlot: string) {
+    setMoveBusy(true);
+    setMoveError(null);
+    const result = await moveMealAction(meal.id, newSlot);
+    if (result?.error) {
+      setMoveError(result.error);
+      setMoveBusy(false);
+    } else {
+      router.push("/today");
+    }
   }
 
   return (
@@ -242,6 +267,63 @@ export function MealDetail({
       <PrimaryButton type="button" onClick={handleDone}>
         Done
       </PrimaryButton>
+
+      <div className="flex flex-col gap-2 items-center">
+        {!showMoveMenu ? (
+          <button
+            type="button"
+            onClick={() => setShowMoveMenu(true)}
+            className="text-[13px] text-green font-semibold underline"
+          >
+            Move to another slot
+          </button>
+        ) : (
+          <Card>
+            <p className="text-[14px] font-semibold mb-2">Move to</p>
+            <div className="flex flex-wrap gap-2">
+              {SLOTS.filter((s) => s.slug !== meal.slot).map((s) => (
+                <Chip key={s.slug} type="button" disabled={moveBusy} onClick={() => handleMove(s.slug)}>
+                  {s.label}
+                </Chip>
+              ))}
+            </div>
+            {moveError && <p className="text-[13px] text-alert mt-2">{moveError}</p>}
+          </Card>
+        )}
+
+        {!showDeleteConfirm ? (
+          <button
+            type="button"
+            onClick={() => setShowDeleteConfirm(true)}
+            className="text-[13px] text-alert underline"
+          >
+            Delete this meal
+          </button>
+        ) : (
+          <Card>
+            <p className="text-[15px] mb-3">
+              Delete {slotLabel(meal.slot)}, about {meal.kcalBest} kcal? This can&apos;t be undone.
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={handleDelete}
+                className="rounded-full bg-alert text-white font-semibold text-[14px] px-4 py-2 disabled:opacity-50"
+              >
+                {deleteBusy ? "Deleting…" : "Delete"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setShowDeleteConfirm(false)}
+                className="text-[14px] text-ink-2 underline"
+              >
+                Cancel
+              </button>
+            </div>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
