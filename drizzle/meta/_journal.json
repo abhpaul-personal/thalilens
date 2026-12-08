@@ -64,6 +64,13 @@
       "when": 1796736865168,
       "tag": "0009_glossy_cannonball",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796737299137,
+      "tag": "0010_sad_the_leader",
+      "breakpoints": true
     }
   ]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "signups" ADD COLUMN "admin_edited_at" timestamp with time zone;

@@ -728,6 +728,56 @@ export async function updateSignupContactInfo(
   }
 }
 
+export type AdminSignupEditFields = {
+  firstName: string;
+  whatsappNumber: string;
+  city: string;
+  ageBand: string | null;
+  phoneType: string | null;
+  homeFood: string | null;
+  availability: string | null;
+  howHeard: string;
+  referredBy: string;
+  startDate: string;
+};
+
+// A9 / A3 "Edit details" form: admin can fill in or correct any sign-up or
+// tester field, nothing required. Unlike updateSignupContactInfo (the
+// tester-facing backfill card), this always writes exactly what's in the
+// form — an admin clearing a field is a deliberate edit, not a no-op.
+// Creates the signup row if one doesn't exist yet (a tester created
+// directly in A1 never went through /join).
+export async function adminEditTesterAndSignup(testerId: string, fields: AdminSignupEditFields) {
+  const tester = await getTesterById(testerId);
+  if (!tester) return null;
+
+  await db
+    .update(testers)
+    .set({ firstName: fields.firstName, ageBand: fields.ageBand, startDate: fields.startDate })
+    .where(eq(testers.id, testerId));
+
+  const signupFields = {
+    firstName: fields.firstName,
+    whatsappNumber: fields.whatsappNumber || null,
+    city: fields.city || null,
+    ageBand: fields.ageBand,
+    phoneType: fields.phoneType,
+    homeFood: fields.homeFood,
+    availability: fields.availability,
+    howHeard: fields.howHeard || null,
+    referredBy: fields.referredBy || null,
+    adminEditedAt: new Date(),
+  };
+
+  const existing = await getSignupForTester(testerId);
+  if (existing) {
+    await db.update(signups).set(signupFields).where(eq(signups.testerId, testerId));
+  } else {
+    await db.insert(signups).values({ testerId, ...signupFields });
+  }
+  return true;
+}
+
 export async function countSignupsOnDate(range: { start: Date; end: Date }) {
   const rows = await db
     .select({ id: signups.id })

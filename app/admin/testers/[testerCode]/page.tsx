@@ -6,6 +6,7 @@ import {
   listRefillsForMeal,
   listSpotChecksForTester,
   getDayStatus,
+  getSignupForTester,
 } from "@/lib/data";
 import { todayIST } from "@/lib/date";
 import { Card } from "@/components/ui/Card";
@@ -13,6 +14,7 @@ import { Label } from "@/components/ui/Label";
 import { AdminMealRow } from "@/components/admin/AdminMealRow";
 import { AdminLogMealForm } from "@/components/admin/AdminLogMealForm";
 import { AdminWaterActivityForm } from "@/components/admin/AdminWaterActivityForm";
+import { EditTesterDetailsForm } from "@/components/admin/EditTesterDetailsForm";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +39,7 @@ export default async function AdminTesterDetailPage({
   const tester = await getTesterByCode(testerCode);
   if (!tester) notFound();
 
+  const signup = await getSignupForTester(tester.id);
   const meals = await listAllMealsForTester(tester.id);
   const mealsWithRefills = await Promise.all(
     meals.map(async (meal) => ({ meal, refills: await listRefillsForMeal(meal.id) }))
@@ -80,6 +83,26 @@ export default async function AdminTesterDetailPage({
             Board
           </Link>
         </div>
+
+        <Card>
+          <h2 className="text-[17px] font-semibold mb-3">Sign-up details</h2>
+          <EditTesterDetailsForm
+            testerId={tester.id}
+            initial={{
+              firstName: signup?.firstName ?? tester.firstName,
+              whatsappNumber: signup?.whatsappNumber ?? "",
+              city: signup?.city ?? "",
+              ageBand: signup?.ageBand ?? tester.ageBand,
+              phoneType: signup?.phoneType ?? null,
+              homeFood: signup?.homeFood ?? null,
+              availability: signup?.availability ?? null,
+              howHeard: signup?.howHeard ?? "",
+              referredBy: signup?.referredBy ?? "",
+              startDate: tester.startDate ?? "",
+              adminEditedAt: signup?.adminEditedAt ?? null,
+            }}
+          />
+        </Card>
 
         <Card>
           <h2 className="text-[17px] font-semibold mb-2">Today ({today})</h2>

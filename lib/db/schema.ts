@@ -251,6 +251,10 @@ export const signups = pgTable("signups", {
   howHeard: text("how_heard"),
   referredBy: text("referred_by"),
   contactConsent: boolean("contact_consent").notNull().default(false),
+  // Set whenever an admin saves the Edit details form (A9 / A3), so the UI
+  // can show "Edited by admin on [date]" and tell tester-entered details
+  // from admin-entered ones.
+  adminEditedAt: timestamp("admin_edited_at", { withTimezone: true }),
   status: text("status").notNull().default("added"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });

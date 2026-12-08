@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/Label";
 import { SignupStatusSelect } from "@/components/admin/SignupStatusSelect";
 import { TesterLinkCell } from "@/components/admin/TesterLinkCell";
 import { TesterDangerActions } from "@/components/admin/TesterDangerActions";
+import { EditTesterDetailsForm } from "@/components/admin/EditTesterDetailsForm";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,7 @@ export default async function AdminSignupsPage() {
 
         <Card className="p-0 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-[15px] min-w-[1500px]">
+            <table className="w-full text-[15px] min-w-[1650px]">
               <thead>
                 <tr className="text-left text-[13px] text-label uppercase tracking-wide border-b border-line">
                   <th className="px-4 py-3">Joined</th>
@@ -41,6 +42,7 @@ export default async function AdminSignupsPage() {
                   <th className="px-4 py-3">Source</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3">Link</th>
+                  <th className="px-4 py-3">Edit</th>
                   <th className="px-4 py-3">Manage</th>
                 </tr>
               </thead>
@@ -88,6 +90,24 @@ export default async function AdminSignupsPage() {
                       <TesterLinkCell testerId={tester.id} initialToken={tester.token} />
                     </td>
                     <td className="px-4 py-3">
+                      <EditTesterDetailsForm
+                        testerId={tester.id}
+                        initial={{
+                          firstName: signup.firstName,
+                          whatsappNumber: signup.whatsappNumber ?? "",
+                          city: signup.city ?? "",
+                          ageBand: signup.ageBand,
+                          phoneType: signup.phoneType,
+                          homeFood: signup.homeFood,
+                          availability: signup.availability,
+                          howHeard: signup.howHeard ?? "",
+                          referredBy: signup.referredBy ?? "",
+                          startDate: tester.startDate ?? "",
+                          adminEditedAt: signup.adminEditedAt,
+                        }}
+                      />
+                    </td>
+                    <td className="px-4 py-3">
                       <TesterDangerActions
                         testerId={tester.id}
                         code={tester.code}
@@ -99,7 +119,7 @@ export default async function AdminSignupsPage() {
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={13} className="px-4 py-6 text-center text-ink-2">
+                    <td colSpan={14} className="px-4 py-6 text-center text-ink-2">
                       No sign-ups yet.
                     </td>
                   </tr>

@@ -23,6 +23,8 @@ import {
   markDepositRefunded,
   updateSignupStatus,
   acknowledgeDataDeletionRequest,
+  adminEditTesterAndSignup,
+  type AdminSignupEditFields,
 } from "@/lib/data";
 import { buildDigest } from "@/lib/digest";
 import { addDaysIST, todayIST } from "@/lib/date";
@@ -84,6 +86,36 @@ export async function updateSignupStatusAction(id: string, status: string) {
   if (!id) return;
   await updateSignupStatus(id, status);
   revalidatePath("/admin/signups");
+}
+
+const WHATSAPP_PATTERN = /^[6-9]\d{9}$/;
+const AGE_BANDS = ["18 to 30", "30 to 40", "40 to 50", "50 to 60", "60+"];
+const PHONE_TYPES = ["iPhone", "Android"];
+const HOME_FOOD_OPTIONS = ["Most meals", "About half", "Rarely"];
+const AVAILABILITY_OPTIONS = ["Yes", "Not sure"];
+
+export async function adminEditTesterDetailsAction(testerId: string, fields: AdminSignupEditFields) {
+  if (!testerId) return { error: "Missing tester." };
+  if (!fields.firstName.trim()) return { error: "First name can't be empty." };
+  if (fields.whatsappNumber && !WHATSAPP_PATTERN.test(fields.whatsappNumber)) {
+    return { error: "Enter a valid 10-digit Indian mobile number, or leave it blank." };
+  }
+  if (fields.ageBand && !AGE_BANDS.includes(fields.ageBand)) return { error: "Invalid age band." };
+  if (fields.phoneType && !PHONE_TYPES.includes(fields.phoneType)) return { error: "Invalid phone type." };
+  if (fields.homeFood && !HOME_FOOD_OPTIONS.includes(fields.homeFood)) return { error: "Invalid home food answer." };
+  if (fields.availability && !AVAILABILITY_OPTIONS.includes(fields.availability)) {
+    return { error: "Invalid availability answer." };
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(fields.startDate)) return { error: "Invalid start date." };
+
+  const tester = await getTesterById(testerId);
+  if (!tester) return { error: "Tester not found." };
+
+  await adminEditTesterAndSignup(testerId, fields);
+  revalidatePath("/admin");
+  revalidatePath("/admin/signups");
+  revalidatePath(`/admin/testers/${tester.code}`);
+  return { ok: true as const };
 }
 
 export async function acknowledgeDataDeletionRequestAction(testerId: string) {
