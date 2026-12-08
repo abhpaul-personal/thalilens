@@ -11,12 +11,15 @@ Run this yourself on your iPhone (Safari) and one Android phone (Chrome), per SP
 
 | # | Step | Expected result | iPhone Safari | Android Chrome | Notes |
 |---|---|---|---|---|---|
-| 1.1 | Open `/join`, sign up with first name "GO1" | Redirected straight to your own personal link (`/t/<token>`), signed in immediately — no "create tester" step in between | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
-| 1.2 | Open `/admin/signups` (A9) | GO1's row appears with status "added", today's date/time, and a **Link** button that copies the same personal link | [ ] Pass / [ ] Fail (single check) | | |
-| 1.3 | On `/admin` (A1), find GO1 | Start date is tomorrow's date (today + 1), editable; "Include in results" defaults to **Included** (GO1 doesn't start with T0 and isn't DEMO1/2) | [ ] Pass / [ ] Fail (single check) | | |
-| 1.4 | Close the browser fully, reopen, visit the link again | Still signed in as GO1, no need to re-enter anything | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
-| 1.5 | Consent and setup screens | Complete in under a minute; alpha/beta subtitle visible under the welcome title | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
-| 1.6 | Add to Home Screen | **Known gap:** SPEC.md section 1 calls for an in-app tip on day 1 with exact wording ("Tip: add ThaliLens to your home screen...") — this was never built in any step so far. Doing the OS-level Add to Home Screen manually (Safari: Share → Add to Home Screen; Chrome: menu → Add to Home screen) still works and the icon opens the app correctly | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | Flag if you want the in-app tip built before go-live |
+| 1.1 | Open `/join`, sign up with first name "GO1" | Taken to the `/join/done` thank-you page: your personal link shown with a Copy button, and the exact text "This is your personal ThaliLens link. Save it or add ThaliLens to your home screen. Abhijit will also send it to you on WhatsApp." | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.2 | Tap Copy on that page, then tap "Open ThaliLens" | Link copies correctly; the button signs you in (via `/t/<token>`) and continues straight to consent — no "create tester" step, no waiting on anyone | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.3 | Open `/admin/signups` (A9) | GO1's row appears with status "added", today's date/time, a **Link** button that re-copies the same personal link, and Pause/Delete | [ ] Pass / [ ] Fail (single check) | | |
+| 1.4 | On `/admin` (A1), find GO1 | Start date is tomorrow's date (today + 1), editable; "Include in results" defaults to **Included** (GO1 doesn't start with T0 and isn't DEMO1/2) | [ ] Pass / [ ] Fail (single check) | | |
+| 1.5 | Close the browser fully, reopen, visit the link again | Still signed in as GO1, no need to re-enter anything | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.6 | Consent and setup screens | Complete in under a minute; alpha/beta subtitle visible under the welcome title | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.7 | First visit to `/today` after setup | The add-to-home-screen tip card appears once, with the exact wording ("Tip: add ThaliLens to your home screen so it opens like an app. iPhone: Share, then Add to Home Screen. Android: menu, then Add to Home screen."), dismissible with the ✕ | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.8 | Reload `/today` (whether or not you dismissed the tip) | Tip does not reappear | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 1.9 | Actually add ThaliLens to your home screen | Safari: Share → Add to Home Screen; Chrome: menu → Add to Home screen — icon opens the app correctly | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
 
 ## 2. A full day as a tester (GO1)
 
@@ -58,21 +61,17 @@ Run this whole block once on each phone (it's fine to log extra meals — GO1 is
 
 ## 4. Environment variables — Production (Vercel)
 
-Read-only check, names only (no values exposed here or anywhere):
+As of this update, `REPORT_TIME` is now read by the code (`lib/date.ts`, default `21:30` if unset) — if you want a different report-unlock time, set it; otherwise no action needed there.
 
-**Present and in use:**
-`ADMIN_PASSWORD`, `ANTHROPIC_API_KEY`, `MODEL_ID`, `RESEND_API_KEY`, `DIGEST_TO`, `CRON_SECRET`, `UPI_ID`, `UPI_NAME` (the last two were added a few minutes before this check — confirm the production app was redeployed after adding them, so the running instance actually has them), plus the Neon/Postgres and AWS variables Vercel manages itself.
+You said you'd tidy the rest yourself:
+- [ ] Deleted `TEST_START` and `TEST_END` (stale — the code reads `TEST_WINDOW_START`/`TEST_WINDOW_END` instead, so these never did anything).
+- [ ] Added `MODEL_PROVIDER=anthropic`.
+- [ ] Confirmed `MODEL_ID=claude-haiku-5-5` (its value is hidden in the dashboard, so this needs a manual look).
+- [ ] Redeployed after any of the above so the running instance picks them up.
 
-**Missing (code falls back to a hardcoded default that happens to match the spec, so nothing is broken today, but they're not actually set):**
-- `MODEL_PROVIDER` — code defaults to `"anthropic"` if unset.
-- `TEST_WINDOW_START`, `TEST_WINDOW_END`, `LATEST_START_DATE` — code defaults to `2026-12-11` / `2026-12-31` / `2026-12-24` if unset, which are the correct values, but setting them explicitly removes the risk of a silent mismatch later.
-- `REPORT_TIME` — listed in SPEC.md, but no code actually reads this env var; the 21:30 unlock time is hardcoded in `lib/date.ts`. Either add the env var and wire it up, or drop it from SPEC.md's env var list to match reality.
+Already present and unaffected by this round: `ADMIN_PASSWORD`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `DIGEST_TO`, `CRON_SECRET`, `UPI_ID`, `UPI_NAME`, plus the Neon/Postgres and AWS variables Vercel manages itself.
 
-**Stale (set but unused — safe to remove):**
-- `TEST_START`, `TEST_END` — these don't match any variable name the code reads (`TEST_WINDOW_START`/`TEST_WINDOW_END` do). Likely left over from before B6's rename. Harmless since nothing reads them, but worth deleting to avoid confusion later.
-
-**Can't verify from here (value hidden):**
-- `MODEL_ID` — confirm it's actually `claude-haiku-5-5`, not a placeholder.
+Still not actually set (code defaults match SPEC.md exactly, so nothing is broken, but they're not in Vercel): `TEST_WINDOW_START`, `TEST_WINDOW_END`, `LATEST_START_DATE`. Not required, but setting them explicitly removes the risk of a silent mismatch later — your call whether that's worth doing now.
 
 ## 5. Cleanup
 

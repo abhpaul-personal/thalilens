@@ -26,5 +26,5 @@ export async function joinAction(formData: FormData) {
   const code = await nextSignupCode();
   const tester = await createTester(code, firstName, ageBand);
   await createSignup(tester.id, firstName, ageBand);
-  redirect(`/t/${tester.token}`);
+  redirect(`/join/done?token=${tester.token}`);
 }

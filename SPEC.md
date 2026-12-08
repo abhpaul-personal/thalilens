@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.9, 8 December 2026 (adds B5: T8 set-day cards — dinner check, founding offer, survey — each tester's own day 3/6/8; T9 About with "Delete my data"; A4 dinner checks, A5 deposits, A6 results with the four pass marks and CSV export, A9 sign-ups; an "Include in results" toggle per tester). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.10, 8 December 2026 (pre-go-live polish: the add-to-home-screen tip is built; `/join` now ends on a thank-you page with the personal link instead of signing the tester straight in; the report's 21:30 unlock reads `REPORT_TIME` instead of a hardcoded value; A9 gains a Link and Pause/Delete per sign-up). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -20,7 +20,7 @@ Testers must know this is a web preview and that real apps are coming. Use this 
 - **Header badge on every tester screen:** `Alpha`
 - **Welcome screen, under the title:** `ThaliLens Alpha is a web preview for a small group of testers. The iPhone and Android apps come in the beta phase in early 2027.`
 - **Footer of every daily report and the About screen:** `ThaliLens Alpha · web preview. iPhone and Android apps are coming in the beta phase.`
-- **Add to home screen tip (shown once, on day 1):** `Tip: add ThaliLens to your home screen so it opens like an app. iPhone: Share, then Add to Home Screen. Android: menu, then Add to Home screen.`
+- **Add to home screen tip (shown once, on day 1):** `Tip: add ThaliLens to your home screen so it opens like an app. iPhone: Share, then Add to Home Screen. Android: menu, then Add to Home screen.` Shown on the tester's first `/today` visit after setup, dismissible, and never shown again after that first visit regardless of whether it was dismissed (tracked per tester via an event, not a new column).
 
 ## 2. Stack and setup
 
@@ -111,8 +111,9 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 ### T0 Sign-up (`/join`, public, no admin needed) — see also A9
 - Subtitle: `Your 7 days start whenever you join in December. A web link, nothing to install, about a minute per meal.`
-- Fields: first name, optional age band. On submit, creates the tester with a self-signup code (`J01`, `J02`, ...) distinct from admin-assigned codes, sets their `start_date` to tomorrow (clamped into `[TEST_WINDOW_START, LATEST_START_DATE]`), and signs them straight in via their new personal link.
+- Fields: first name, optional age band. On submit, creates the tester with a self-signup code (`J01`, `J02`, ...) distinct from admin-assigned codes, sets their `start_date` to tomorrow (clamped into `[TEST_WINDOW_START, LATEST_START_DATE]`), and takes them to a thank-you page (`/join/done`) rather than straight into the app.
 - Closes (shows a closed message instead of the form) once `today > LATEST_START_DATE` (24 December 23:59 IST) or 40 total sign-ups, whichever comes first, checked server-side on every submit.
+- **Thank-you page (`/join/done`):** shows the tester's own personal link with a Copy button and this exact text: `This is your personal ThaliLens link. Save it or add ThaliLens to your home screen. Abhijit will also send it to you on WhatsApp.` A button `Open ThaliLens` then opens their link (`/t/<token>`), which signs them in and continues straight to T1 consent — the tester is signed in immediately, there is no admin review step in between (A9 is a tracking log, not a gate; see A9 below).
 
 ### T1 Welcome and consent (first visit only)
 - Title: `Welcome to ThaliLens Alpha`
@@ -235,7 +236,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
     4. Problems: estimates that failed or timed out, and entries flagged as likely typos.
     5. Link to A7 for the day's reports and to A2 for the board.
   - **Admin preview:** a `Send test digest now` button in the admin area for any chosen date, sending to `DIGEST_TO` only.
-- **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, age band, and a status (`new`, `contacted`, `added`, `declined`). Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
+- **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, age band, a status (`new`, `contacted`, `added`, `declined`), a Link action (re-shows the tester's already-created link, for whenever the admin needs to resend it), and the same Pause/Delete as A1. Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
 
 ## 6. Data model (minimum)
 

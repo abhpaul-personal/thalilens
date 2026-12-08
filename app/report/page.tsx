@@ -6,7 +6,7 @@ import {
   addDaysIST,
   clampToOwnTestDate,
   minutesSinceMidnightIST,
-  REPORT_UNLOCK_MINUTES_IST,
+  reportUnlockMinutesIST,
 } from "@/lib/date";
 import { computeTargets } from "@/lib/targets";
 import { computeDailyReport } from "@/lib/report";
@@ -37,7 +37,7 @@ export default async function ReportPage({
     const dayStatus = await getDayStatus(tester.id, date);
     const isAdmin = await isAdminSession();
     unlocked =
-      minutesSinceMidnightIST() >= REPORT_UNLOCK_MINUTES_IST ||
+      minutesSinceMidnightIST() >= reportUnlockMinutesIST() ||
       Boolean(dayStatus?.finishedEarly) ||
       (isAdmin && testAfter2130 === "1");
   }

@@ -151,6 +151,16 @@ export async function logEvent(testerId: string | null, name: string, props?: Re
   await db.insert(events).values({ testerId, name, props });
 }
 
+// Used for one-time, per-tester tips (e.g. the add-to-home-screen tip) —
+// "has this ever happened for this tester" rather than a dedicated column.
+export async function hasLoggedEvent(testerId: string, name: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: events.id })
+    .from(events)
+    .where(and(eq(events.testerId, testerId), eq(events.name, name)));
+  return Boolean(row);
+}
+
 export async function setTesterStatus(testerId: string, status: "active" | "paused") {
   const [row] = await db
     .update(testers)

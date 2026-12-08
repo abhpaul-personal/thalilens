@@ -8,6 +8,8 @@ import {
   getDinnerCheckForDate,
   recordDepositOffered,
   getSurveyResponse,
+  hasLoggedEvent,
+  logEvent,
 } from "@/lib/data";
 import {
   todayIST,
@@ -29,6 +31,7 @@ import { MealSlotCard } from "@/components/MealSlotCard";
 import { WaterCard } from "@/components/WaterCard";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FinishDayButton } from "@/components/FinishDayButton";
+import { HomeScreenTipCard } from "@/components/HomeScreenTipCard";
 import { DinnerCheckCard } from "@/components/DinnerCheckCard";
 import { FoundingOfferCard } from "@/components/FoundingOfferCard";
 import { SurveyCard } from "@/components/SurveyCard";
@@ -56,6 +59,17 @@ export default async function TodayPage({
   const dayStatus = await getDayStatus(tester.id, today);
   const todaysActivities = await listActivitiesForDate(tester.id, today);
   const targets = tester.targets as Record<string, number> | null;
+
+  // Add-to-home-screen tip (SPEC.md section 1): shown once, on the
+  // tester's first /today visit after setup (this page redirects to
+  // /setup above until tester.goal is set, so reaching here already means
+  // setup is done). Marking it shown as soon as we decide to show it, not
+  // only on dismiss, is what makes "shown once" hold even if the tester
+  // never taps the dismiss button.
+  const showHomeScreenTip = !(await hasLoggedEvent(tester.id, "home_screen_tip_shown"));
+  if (showHomeScreenTip) {
+    await logEvent(tester.id, "home_screen_tip_shown");
+  }
 
   // Admin-only preview of T8's set-day cards (SPEC.md B5 item 5), same
   // mechanism as the refill and report testing aids: ignored unless an
@@ -113,6 +127,8 @@ export default async function TodayPage({
           )}
         </div>
       </div>
+
+      {showHomeScreenTip && <HomeScreenTipCard />}
 
       {beforeStart && (
         <Card className="bg-amber-tint border-none">

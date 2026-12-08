@@ -28,7 +28,15 @@ export function minutesSinceMidnightIST(): number {
   return ist.getUTCHours() * 60 + ist.getUTCMinutes();
 }
 
-export const REPORT_UNLOCK_MINUTES_IST = 21 * 60 + 30;
+// SPEC.md section 2's REPORT_TIME ("HH:MM", default 21:30) — read once per
+// call rather than cached, same as the other env-driven date functions
+// below, so a changed env var takes effect without a code change.
+export function reportUnlockMinutesIST(): number {
+  const raw = process.env.REPORT_TIME || "21:30";
+  const [h, m] = raw.split(":").map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return 21 * 60 + 30;
+  return h * 60 + m;
+}
 
 // T8 dinner check fires after dinner is logged, or after this time if not.
 export const DINNER_CHECK_FALLBACK_MINUTES_IST = 21 * 60;
