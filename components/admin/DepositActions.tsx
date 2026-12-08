@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   confirmDepositReceivedAction,
   requestDepositRefundAction,
@@ -8,19 +8,28 @@ import {
 } from "@/app/admin/actions";
 
 export function DepositActions({ testerId, status }: { testerId: string; status: string }) {
+  const [reference, setReference] = useState("");
   const [isPending, startTransition] = useTransition();
 
   return (
-    <div className="mt-2 flex gap-2">
+    <div className="mt-2 flex flex-wrap items-center gap-2">
       {status === "claimed" && (
-        <button
-          type="button"
-          disabled={isPending}
-          onClick={() => startTransition(() => confirmDepositReceivedAction(testerId))}
-          className="rounded-full bg-green text-white font-semibold text-[13px] px-3 py-1.5 disabled:opacity-50"
-        >
-          Confirm received
-        </button>
+        <>
+          <input
+            value={reference}
+            onChange={(e) => setReference(e.target.value)}
+            placeholder="UTR or payer name you matched (optional)"
+            className="bg-bg border border-line rounded-[12px] px-3 py-1.5 text-[13px] w-64"
+          />
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => startTransition(() => confirmDepositReceivedAction(testerId, reference.trim()))}
+            className="rounded-full bg-green text-white font-semibold text-[13px] px-3 py-1.5 disabled:opacity-50"
+          >
+            Confirm received
+          </button>
+        </>
       )}
       {(status === "claimed" || status === "confirmed") && (
         <button

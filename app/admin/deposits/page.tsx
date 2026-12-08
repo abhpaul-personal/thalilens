@@ -42,6 +42,9 @@ export default async function AdminDepositsPage() {
                 Status: {STATUS_LABEL[deposit.status] ?? deposit.status}
                 {deposit.refundedAt ? ` on ${deposit.refundedAt.toISOString().slice(0, 10)}` : ""}
               </p>
+              {deposit.reference && (
+                <p className="text-[13px] text-ink-2">Matched against: {deposit.reference}</p>
+              )}
               <DepositActions testerId={tester.id} status={deposit.status} />
             </div>
           ))}

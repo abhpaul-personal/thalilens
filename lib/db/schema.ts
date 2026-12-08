@@ -200,6 +200,10 @@ export const deposits = pgTable("deposits", {
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
   refundRequestedAt: timestamp("refund_requested_at", { withTimezone: true }),
   refundedAt: timestamp("refunded_at", { withTimezone: true }),
+  // The admin's own note on what they matched in their UPI app before
+  // confirming receipt (a UTR, payer name, or similar) — not a third-party
+  // verification, just a record for themselves. Set when confirming.
+  reference: text("reference"),
 });
 
 // T8 survey (B5), day 8. One row per tester.

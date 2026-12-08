@@ -62,9 +62,9 @@ export async function confirmDinnerCheckAction(id: string, insideRange: boolean)
   revalidatePath("/admin/dinner-checks");
 }
 
-export async function confirmDepositReceivedAction(testerId: string) {
+export async function confirmDepositReceivedAction(testerId: string, reference?: string) {
   if (!testerId) return;
-  await confirmDepositReceived(testerId);
+  await confirmDepositReceived(testerId, reference);
   revalidatePath("/admin/deposits");
 }
 

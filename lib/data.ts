@@ -595,10 +595,10 @@ export async function recordDepositDecline(testerId: string) {
   return row;
 }
 
-export async function confirmDepositReceived(testerId: string) {
+export async function confirmDepositReceived(testerId: string, reference?: string) {
   const [row] = await db
     .update(deposits)
-    .set({ status: "confirmed", confirmedAt: new Date() })
+    .set({ status: "confirmed", confirmedAt: new Date(), reference: reference || null })
     .where(eq(deposits.testerId, testerId))
     .returning();
   return row;
