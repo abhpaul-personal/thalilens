@@ -80,7 +80,8 @@ export default async function AdminPage() {
         </Card>
 
         <Card className="p-0 overflow-hidden">
-          <table className="w-full text-[15px]">
+          <div className="overflow-x-auto">
+          <table className="w-full text-[15px] min-w-[720px]">
             <thead>
               <tr className="text-left text-[13px] text-label uppercase tracking-wide border-b border-line">
                 <th className="px-4 py-3">Code</th>
@@ -131,6 +132,7 @@ export default async function AdminPage() {
               )}
             </tbody>
           </table>
+          </div>
         </Card>
       </div>
     </main>
