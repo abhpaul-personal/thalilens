@@ -15,7 +15,15 @@ import {
   moveMealToSlot,
 } from "@/lib/data";
 import { isValidSlot } from "@/lib/slots";
-import { estimateMeal, estimateMealFromDescription, applyRefill, EstimateError } from "@/lib/ai/estimate";
+import {
+  estimateMeal,
+  estimateMealFromDescription,
+  applyRefill,
+  applyRefillLegacy,
+  EstimateError,
+} from "@/lib/ai/estimate";
+import type { LegacyMealEstimate } from "@/lib/ai/estimate";
+import type { ResolvedItem } from "@/lib/nutrition";
 import { computeCaloriesBurned } from "@/lib/met";
 
 const REFILL_WINDOW_MINUTES = 60;
@@ -41,7 +49,7 @@ export async function adminLogMealAction(params: {
   const tester = await requireTester(params.testerCode);
   const context = { goal: tester.goal, focusAreas: tester.focusAreas as string[] | null };
   try {
-    const estimate = params.imageBase64
+    const { estimate, breakdown } = params.imageBase64
       ? await estimateMeal(params.imageBase64, params.note, context)
       : await estimateMealFromDescription(params.description!, params.note, context);
     await createMeal({
@@ -50,6 +58,8 @@ export async function adminLogMealAction(params: {
       slot: params.slot,
       entryType: params.imageBase64 ? "photo" : "described",
       estimate,
+      breakdown,
+      estimateMethod: "table",
       isPractice: false,
       loggedBy: "admin",
     });
@@ -73,10 +83,31 @@ export async function adminAddRefillAction(params: {
   if (!meal || meal.testerId !== tester.id) return { error: "Meal not found." };
 
   const before = mealRowToEstimate(meal);
-  const after = await applyRefill(before, params.text);
   const minutesElapsed = (Date.now() - meal.openedAt.getTime()) / 60_000;
   const isLate = Boolean(meal.closedAt) || minutesElapsed > REFILL_WINDOW_MINUTES;
 
+  if (meal.estimateMethod === "table" && meal.breakdown) {
+    const { estimate: after, breakdown: afterBreakdown } = await applyRefill(
+      meal.breakdown as ResolvedItem[],
+      before.confidence,
+      params.text
+    );
+    await addRefillToMeal({
+      mealId: params.mealId,
+      testerId: tester.id,
+      text: params.text,
+      before,
+      after,
+      afterBreakdown,
+      isLate,
+      loggedBy: "admin",
+    });
+    revalidatePath(`/admin/testers/${params.testerCode}`);
+    return { ok: true as const };
+  }
+
+  const legacyBefore: LegacyMealEstimate = { ...before, question: null, top_guesses: null };
+  const after = await applyRefillLegacy(legacyBefore, params.text);
   await addRefillToMeal({
     mealId: params.mealId,
     testerId: tester.id,

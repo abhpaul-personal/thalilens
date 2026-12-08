@@ -9,6 +9,7 @@ import {
   adminMoveMealAction,
 } from "@/app/admin/testers/[testerCode]/actions";
 import type { MealEstimate } from "@/lib/ai/estimate";
+import type { ResolvedItem } from "@/lib/nutrition";
 import { SLOTS } from "@/lib/slots";
 
 const SPOT_CHECK_SOURCES = ["weighed", "label", "tester count", "nutritionist"];
@@ -36,12 +37,13 @@ type Meal = {
   kcalHigh: number;
   kcalBest: number;
   confidence: number;
-  question: { text: string; options: string[] } | null;
+  question: { text: string } | null;
   answer: string | null;
   pickedOption: string | null;
   corrected: boolean;
   loggedBy: string;
   initialEstimate: MealEstimate;
+  breakdown: ResolvedItem[] | null;
 };
 
 function gapPct(reference: number, best: number): number {
@@ -175,6 +177,18 @@ export function AdminMealRow({
         <p className="text-[14px] text-ink-2">
           Question: {meal.question.text} → {meal.answer ?? meal.pickedOption ?? "(no answer)"}
         </p>
+      )}
+
+      {meal.breakdown && meal.breakdown.length > 0 && (
+        <div className="mt-2 rounded-[12px] border border-dashed border-line p-2">
+          <p className="text-[12px] text-label uppercase font-bold mb-1">Per-item breakdown</p>
+          {meal.breakdown.map((b, i) => (
+            <p key={i} className="text-[13px] text-ink-2">
+              {b.name} — {Math.round(b.gramsBest)} g: {b.kcalBest} kcal
+              {b.unverified ? " (unverified)" : ""}
+            </p>
+          ))}
+        </div>
       )}
 
       {refills.length > 0 && (

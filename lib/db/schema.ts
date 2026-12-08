@@ -11,6 +11,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { MealEstimate } from "@/lib/ai/estimate";
+import type { ResolvedItem } from "@/lib/nutrition";
 
 export const testers = pgTable("testers", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -95,7 +96,18 @@ export const meals = pgTable("meals", {
   fibreHigh: real("fibre_high").notNull(),
   confidence: real("confidence").notNull(),
   confidenceReasons: jsonb("confidence_reasons").$type<string[]>(),
-  question: jsonb("question").$type<{ text: string; options: string[] } | null>(),
+  question: jsonb("question").$type<MealEstimate["question"]>(),
+  // "model" = model estimated calories/macros directly (pre-accuracy-fix
+  // meals, kept exactly as they were). "table" = the model only recognised
+  // items/grams; calories and macros were calculated from
+  // config/foods.json (see lib/nutrition.ts). Lets results compare the two.
+  estimateMethod: text("estimate_method").notNull().default("model"),
+  // Per-item food_id/grams/kcal breakdown, "table" method only — null for
+  // "model" meals (and for "unknown" items the model's own fallback
+  // numbers, not a table lookup). Powers the per-item breakdown shown on
+  // the meal page and in A3, and lets refills/question-answers recalculate
+  // instead of re-asking the model.
+  breakdown: jsonb("breakdown").$type<ResolvedItem[] | null>(),
   answer: text("answer"),
   pickedOption: text("picked_option"),
   corrected: boolean("corrected").notNull().default(false),
@@ -235,7 +247,10 @@ export const signups = pgTable("signups", {
     .references(() => testers.id)
     .unique(),
   firstName: text("first_name").notNull(),
-  ageBand: text("age_band"),
+  // Age band is NOT stored here — testers.age_band is the single source of
+  // truth (B5 follow-up: A9, A3 and targets all used to read different
+  // copies of it and could drift). /join and the admin edit form write
+  // straight to testers.age_band instead.
   // All of the below are required on /join going forward (except howHeard
   // and referredBy) but stay nullable here, same pattern as testers.sex /
   // testers.goal — enforced in app/join/actions.ts, not the schema, so

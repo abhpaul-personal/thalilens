@@ -15,8 +15,9 @@ import {
   moveMealToSlot,
 } from "@/lib/data";
 import { isValidSlot } from "@/lib/slots";
-import { applyRefill } from "@/lib/ai/estimate";
-import type { MealEstimate } from "@/lib/ai/estimate";
+import { applyRefill, applyRefillLegacy } from "@/lib/ai/estimate";
+import type { MealEstimate, LegacyMealEstimate } from "@/lib/ai/estimate";
+import type { ResolvedItem } from "@/lib/nutrition";
 
 const REFILL_WINDOW_MINUTES = 60;
 
@@ -34,6 +35,7 @@ export async function logMealAction(params: {
   date: string;
   entryType: "photo" | "described";
   estimate: MealEstimate;
+  breakdown?: ResolvedItem[] | null;
   answer?: string | null;
   pickedOption?: string | null;
   isPractice: boolean;
@@ -45,6 +47,8 @@ export async function logMealAction(params: {
     slot: params.slot,
     entryType: params.entryType,
     estimate: params.estimate,
+    breakdown: params.breakdown ?? null,
+    estimateMethod: params.breakdown ? "table" : "model",
     answer: params.answer ?? null,
     pickedOption: params.pickedOption ?? null,
     isPractice: params.isPractice,
@@ -94,7 +98,31 @@ export async function addRefillAction(
   const isLate = Boolean(meal.closedAt) || minutesElapsed > REFILL_WINDOW_MINUTES;
 
   const before = mealRowToEstimate(meal);
-  const after = await applyRefill(before, text);
+
+  // Meals logged with the table method carry a breakdown to recalculate
+  // from deterministically; older meals (estimate_method = "model") have
+  // none, so their refills keep using the legacy whole-meal re-estimate.
+  if (meal.estimateMethod === "table" && meal.breakdown) {
+    const { estimate: after, breakdown: afterBreakdown } = await applyRefill(
+      meal.breakdown as ResolvedItem[],
+      before.confidence,
+      text
+    );
+    const { meal: updatedMeal } = await addRefillToMeal({
+      mealId,
+      testerId: tester.id,
+      text,
+      before,
+      after,
+      afterBreakdown,
+      isLate,
+    });
+    await logEvent(tester.id, "refill_added", { mealId, isLate });
+    return { meal: updatedMeal, estimate: after };
+  }
+
+  const legacyBefore: LegacyMealEstimate = { ...before, question: null, top_guesses: null };
+  const after = await applyRefillLegacy(legacyBefore, text);
   const { meal: updatedMeal } = await addRefillToMeal({
     mealId,
     testerId: tester.id,

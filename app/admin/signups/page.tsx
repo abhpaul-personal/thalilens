@@ -70,7 +70,7 @@ export default async function AdminSignupsPage() {
                     </td>
                     <td className="px-4 py-3 text-ink-2">{signup.city ?? "—"}</td>
                     <td className="px-4 py-3 text-ink-2">
-                      {signup.ageBand ?? <span className="text-alert">Missing</span>}
+                      {tester.ageBand ?? <span className="text-alert">Missing</span>}
                     </td>
                     <td className="px-4 py-3 text-ink-2">{signup.phoneType ?? "—"}</td>
                     <td className="px-4 py-3 text-ink-2">{signup.homeFood ?? "—"}</td>
@@ -96,7 +96,7 @@ export default async function AdminSignupsPage() {
                           firstName: signup.firstName,
                           whatsappNumber: signup.whatsappNumber ?? "",
                           city: signup.city ?? "",
-                          ageBand: signup.ageBand,
+                          ageBand: tester.ageBand,
                           phoneType: signup.phoneType,
                           homeFood: signup.homeFood,
                           availability: signup.availability,

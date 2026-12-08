@@ -14,9 +14,16 @@ const SEXES = [
 const GOALS = ["Eat better", "Lose a little", "Build strength"];
 const FOCUS_AREAS = ["More protein", "Less sugar", "Less salt", "More fibre"];
 
-export function SetupForm({ initialFirstName }: { initialFirstName: string }) {
+export function SetupForm({
+  initialFirstName,
+  initialAgeBand,
+}: {
+  initialFirstName: string;
+  initialAgeBand: string | null;
+}) {
   const [firstName, setFirstName] = useState(initialFirstName);
-  const [ageBand, setAgeBand] = useState<string | null>(null);
+  const [ageBand, setAgeBand] = useState<string | null>(initialAgeBand);
+  const [editingAgeBand, setEditingAgeBand] = useState(!initialAgeBand);
   const [sex, setSex] = useState<string | null>(null);
   const [goal, setGoal] = useState<string | null>(null);
   const [focusAreas, setFocusAreas] = useState<string[]>([]);
@@ -44,18 +51,31 @@ export function SetupForm({ initialFirstName }: { initialFirstName: string }) {
 
       <div className="flex flex-col gap-2">
         <h2 className="text-[17px] font-semibold">Your age</h2>
-        <div className="flex flex-wrap gap-2">
-          {AGE_BANDS.map((band) => (
-            <Chip
-              key={band}
+        {!editingAgeBand && ageBand ? (
+          <p className="text-[15px] text-ink">
+            Age band: {ageBand}{" "}
+            <button
               type="button"
-              selected={ageBand === band}
-              onClick={() => setAgeBand(band)}
+              onClick={() => setEditingAgeBand(true)}
+              className="text-green font-semibold underline"
             >
-              {band}
-            </Chip>
-          ))}
-        </div>
+              Change
+            </button>
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {AGE_BANDS.map((band) => (
+              <Chip
+                key={band}
+                type="button"
+                selected={ageBand === band}
+                onClick={() => setAgeBand(band)}
+              >
+                {band}
+              </Chip>
+            ))}
+          </div>
+        )}
         <input type="hidden" name="ageBand" value={ageBand ?? ""} />
       </div>
 

@@ -28,7 +28,7 @@ import {
 } from "@/lib/data";
 import { buildDigest } from "@/lib/digest";
 import { addDaysIST, todayIST } from "@/lib/date";
-import { applyRefill, type MealEstimate } from "@/lib/ai/estimate";
+import type { MealEstimate } from "@/lib/ai/estimate";
 
 export async function createTesterAction(formData: FormData) {
   const code = String(formData.get("code") || "").trim();
@@ -234,7 +234,7 @@ export async function seedDemoTestersAction() {
   // Day 2 — a refill, a described (no-photo) lunch.
   const d2b = await createMeal({ testerId: priya.id, date: d(1), slot: "breakfast", entryType: "photo", estimate: estimate([{ name: "Poha", portion: "1 plate" }], [280, 360], 320, 0.88), isPractice: false });
   const before = mealRowToEstimate(d2b);
-  const after = await applyRefill(before, "1 more roti").catch(() => estimate([{ name: "Poha", portion: "1 plate" }, { name: "Roti", portion: "1 piece" }], [360, 450], 400, 0.85));
+  const after = estimate([{ name: "Poha", portion: "1 plate" }, { name: "Roti", portion: "1 piece" }], [360, 450], 400, 0.85);
   await addRefillToMeal({ mealId: d2b.id, testerId: priya.id, text: "1 more roti", before, after, isLate: false });
   await createMeal({ testerId: priya.id, date: d(1), slot: "lunch", entryType: "described", estimate: estimate([{ name: "Dal rice and salad", portion: "described" }], [450, 580], 510, 0.55), isPractice: false });
   await createMeal({ testerId: priya.id, date: d(1), slot: "dinner", entryType: "photo", estimate: estimate([{ name: "Khichdi", portion: "1 bowl" }], [380, 480], 420, 0.8), isPractice: false });

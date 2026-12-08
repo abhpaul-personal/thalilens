@@ -71,6 +71,13 @@
       "when": 1796737299137,
       "tag": "0010_sad_the_leader",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796739482346,
+      "tag": "0011_broad_bloodaxe",
+      "breakpoints": true
     }
   ]
 }

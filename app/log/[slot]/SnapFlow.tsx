@@ -10,8 +10,10 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { resizeImageToBase64 } from "@/lib/resizeImage";
 import { logMealAction, correctMealAction } from "../actions";
 import type { MealEstimate } from "@/lib/ai/estimate";
+import { applyQuestionAnswer, type ResolvedItem } from "@/lib/nutrition";
 
 type Item = { name: string; portion: string; cooking?: string };
+type QuestionOption = { label: string; gramsLow: number; gramsBest: number; gramsHigh: number };
 type Step = "capture" | "describe" | "loading" | "question" | "topguess" | "result" | "editing";
 
 export function SnapFlow({
@@ -35,13 +37,17 @@ export function SnapFlow({
   const [description, setDescription] = useState("");
   const [inputMode, setInputMode] = useState<"photo" | "text">("photo");
   const [estimate, setEstimate] = useState<MealEstimate | null>(null);
+  const [breakdown, setBreakdown] = useState<ResolvedItem[] | null>(null);
   const [highConfidence, setHighConfidence] = useState(false);
   const [mealId, setMealId] = useState<string | null>(null);
   const [editItems, setEditItems] = useState<Item[]>([]);
   const [typedDish, setTypedDish] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  async function runEstimate(b64: string, noteText: string): Promise<MealEstimate> {
+  async function runEstimate(
+    b64: string,
+    noteText: string
+  ): Promise<{ estimate: MealEstimate; breakdown: ResolvedItem[] }> {
     const res = await fetch("/api/estimate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -51,10 +57,13 @@ export function SnapFlow({
     if (!res.ok) {
       throw new Error(data.error || "Something went wrong. Please try again.");
     }
-    return data as MealEstimate;
+    return data as { estimate: MealEstimate; breakdown: ResolvedItem[] };
   }
 
-  async function runTextEstimate(desc: string, noteText: string): Promise<MealEstimate> {
+  async function runTextEstimate(
+    desc: string,
+    noteText: string
+  ): Promise<{ estimate: MealEstimate; breakdown: ResolvedItem[] }> {
     const res = await fetch("/api/estimate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -64,12 +73,14 @@ export function SnapFlow({
     if (!res.ok) {
       throw new Error(data.error || "Something went wrong. Please try again.");
     }
-    return data as MealEstimate;
+    return data as { estimate: MealEstimate; breakdown: ResolvedItem[] };
   }
 
   // Re-runs with the current input (photo or typed description) plus extra
-  // note text, used by the question/top-guess follow-ups either way.
-  function rerun(extraNoteText: string): Promise<MealEstimate> {
+  // note text, used only by the top-guess follow-up (a genuinely new
+  // recognition pass) — answering the one-item question never re-runs the
+  // model, see handleAnswerChip.
+  function rerun(extraNoteText: string): Promise<{ estimate: MealEstimate; breakdown: ResolvedItem[] }> {
     return inputMode === "photo" && imageBase64
       ? runEstimate(imageBase64, extraNoteText)
       : runTextEstimate(description, extraNoteText);
@@ -77,6 +88,7 @@ export function SnapFlow({
 
   async function persist(
     finalEstimate: MealEstimate,
+    finalBreakdown: ResolvedItem[] | null,
     answer: string | null,
     pickedOption: string | null
   ) {
@@ -87,11 +99,13 @@ export function SnapFlow({
         date,
         entryType: inputMode === "photo" ? "photo" : "described",
         estimate: finalEstimate,
+        breakdown: finalBreakdown,
         answer,
         pickedOption,
         isPractice,
       });
       setEstimate(finalEstimate);
+      setBreakdown(finalBreakdown);
       setMealId(id);
       setEditItems(finalEstimate.items);
       setStep("result");
@@ -101,10 +115,11 @@ export function SnapFlow({
     }
   }
 
-  function routeByConfidence(result: MealEstimate) {
+  function routeByConfidence(result: MealEstimate, resultBreakdown: ResolvedItem[]) {
+    setBreakdown(resultBreakdown);
     if (result.confidence >= 0.85) {
       setHighConfidence(true);
-      void persist(result, null, null);
+      void persist(result, resultBreakdown, null, null);
     } else {
       setHighConfidence(false);
       setEstimate(result);
@@ -119,8 +134,8 @@ export function SnapFlow({
       const b64 = await resizeImageToBase64(file);
       setImageBase64(b64);
       setInputMode("photo");
-      const result = await runEstimate(b64, note);
-      routeByConfidence(result);
+      const { estimate: result, breakdown: resultBreakdown } = await runEstimate(b64, note);
+      routeByConfidence(result, resultBreakdown);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       setStep("capture");
@@ -133,30 +148,31 @@ export function SnapFlow({
     setStep("loading");
     try {
       setInputMode("text");
-      const result = await runTextEstimate(description, note);
-      routeByConfidence(result);
+      const { estimate: result, breakdown: resultBreakdown } = await runTextEstimate(description, note);
+      routeByConfidence(result, resultBreakdown);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       setStep("describe");
     }
   }
 
-  async function handleAnswerChip(option: string) {
-    if (!estimate?.question) return;
-    setStep("loading");
-    try {
-      const noteWithAnswer = `${note ? note + ". " : ""}${estimate.question.text} ${option}`;
-      const result = await rerun(noteWithAnswer);
-      await persist(result, option, null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
-      setStep(inputMode === "photo" ? "capture" : "describe");
-    }
+  // Deterministic — no model call. The answer only changes the one item's
+  // grams, recalculated in code, so it can never make the model invent a
+  // different number for the rest of the meal.
+  function handleAnswerChip(option: QuestionOption) {
+    if (!estimate?.question || !breakdown) return;
+    const { estimate: result, breakdown: resultBreakdown } = applyQuestionAnswer(
+      breakdown,
+      estimate.confidence,
+      estimate.question.itemIndex,
+      option
+    );
+    void persist(result, resultBreakdown, option.label, null);
   }
 
   function handleNotSure() {
     if (!estimate) return;
-    void persist(estimate, "I'm not sure", null);
+    void persist(estimate, breakdown, "I'm not sure", null);
   }
 
   async function handlePickedGuess(dish: string) {
@@ -164,8 +180,8 @@ export function SnapFlow({
     setStep("loading");
     try {
       const noteWithDish = `${note ? note + ". " : ""}Main dish is ${dish.trim()}.`;
-      const result = await rerun(noteWithDish);
-      await persist(result, null, dish.trim());
+      const { estimate: result, breakdown: resultBreakdown } = await rerun(noteWithDish);
+      await persist(result, resultBreakdown, null, dish.trim());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       setStep(inputMode === "photo" ? "capture" : "describe");
@@ -312,8 +328,8 @@ export function SnapFlow({
         <p className="text-[17px] font-bold mb-3">{estimate.question.text}</p>
         <div className="flex flex-wrap gap-2">
           {estimate.question.options.map((opt) => (
-            <Chip key={opt} type="button" onClick={() => handleAnswerChip(opt)}>
-              {opt}
+            <Chip key={opt.label} type="button" onClick={() => handleAnswerChip(opt)}>
+              {opt.label}
             </Chip>
           ))}
           <Chip type="button" onClick={handleNotSure}>
@@ -426,6 +442,18 @@ export function SnapFlow({
               </li>
             ))}
           </ul>
+          {breakdown && breakdown.length > 0 && (
+            <div className="flex flex-col gap-1 mb-3 text-[13px] text-ink-2 border-t border-line pt-2">
+              {breakdown.map((b, i) => (
+                <div key={i} className="flex justify-between">
+                  <span>
+                    {b.name} ({Math.round(b.gramsBest)} g){b.unverified ? " · unverified" : ""}
+                  </span>
+                  <span>{b.kcalBest} kcal</span>
+                </div>
+              ))}
+            </div>
+          )}
           <p className="text-[34px] font-bold text-green leading-none">
             {estimate.calories_range[0]} to {estimate.calories_range[1]}
           </p>

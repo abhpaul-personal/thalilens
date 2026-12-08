@@ -79,7 +79,7 @@ export default async function TodayPage({
   // this never shows for them.
   const signup = await getSignupForTester(tester.id);
   const needsWhatsapp = Boolean(signup) && !signup?.whatsappNumber;
-  const needsAgeBand = Boolean(signup) && !signup?.ageBand;
+  const needsAgeBand = Boolean(signup) && !tester.ageBand;
 
   // Add-to-home-screen tip (SPEC.md section 1): shown once, on the
   // tester's first /today visit after setup (this page redirects to

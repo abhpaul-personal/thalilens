@@ -9,6 +9,7 @@ import { Bar } from "@/components/ui/Bar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { addRefillAction, finishMealAction, deleteMealAction, moveMealAction } from "../../actions";
 import { SLOTS, slotLabel } from "@/lib/slots";
+import type { ResolvedItem } from "@/lib/nutrition";
 
 type Item = { name: string; portion: string; cooking?: string };
 
@@ -26,6 +27,7 @@ type Meal = {
   fibreLow: number;
   fibreHigh: number;
   confidence: number;
+  breakdown: ResolvedItem[] | null;
   openedAt: string;
   closedAt: string | null;
 };
@@ -102,6 +104,7 @@ export function MealDetail({
         fibreLow: updatedMeal.fibreLow,
         fibreHigh: updatedMeal.fibreHigh,
         confidence: updatedMeal.confidence,
+        breakdown: (updatedMeal.breakdown as ResolvedItem[] | null) ?? meal.breakdown,
       });
       setRefillList((prev) => [
         ...prev,
@@ -158,6 +161,18 @@ export function MealDetail({
             </li>
           ))}
         </ul>
+        {meal.breakdown && meal.breakdown.length > 0 && (
+          <div className="flex flex-col gap-1 mb-3 text-[13px] text-ink-2 border-t border-line pt-2">
+            {meal.breakdown.map((b, i) => (
+              <div key={i} className="flex justify-between">
+                <span>
+                  {b.name} ({Math.round(b.gramsBest)} g){b.unverified ? " · unverified" : ""}
+                </span>
+                <span>{b.kcalBest} kcal</span>
+              </div>
+            ))}
+          </div>
+        )}
         <p className="text-[34px] font-bold text-green leading-none">
           {meal.kcalLow} to {meal.kcalHigh}
         </p>

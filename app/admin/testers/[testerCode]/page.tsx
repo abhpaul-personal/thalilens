@@ -92,7 +92,7 @@ export default async function AdminTesterDetailPage({
               firstName: signup?.firstName ?? tester.firstName,
               whatsappNumber: signup?.whatsappNumber ?? "",
               city: signup?.city ?? "",
-              ageBand: signup?.ageBand ?? tester.ageBand,
+              ageBand: tester.ageBand,
               phoneType: signup?.phoneType ?? null,
               homeFood: signup?.homeFood ?? null,
               availability: signup?.availability ?? null,

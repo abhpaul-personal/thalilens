@@ -49,6 +49,7 @@ export default async function MealDetailPage({
           fibreLow: meal.fibreLow,
           fibreHigh: meal.fibreHigh,
           confidence: meal.confidence,
+          breakdown: meal.breakdown,
           openedAt: meal.openedAt.toISOString(),
           closedAt: meal.closedAt ? meal.closedAt.toISOString() : null,
         }}

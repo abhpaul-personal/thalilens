@@ -53,7 +53,6 @@ export async function joinAction(formData: FormData) {
   const tester = await createTester(code, firstName, ageBand);
   await createSignup(tester.id, {
     firstName,
-    ageBand,
     whatsappNumber,
     city,
     phoneType,

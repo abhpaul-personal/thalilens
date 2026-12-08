@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.14, 8 December 2026 (tester and admin can now delete a meal or move it to another slot, from the meal detail view and A3; deleting also removes its refills and spot checks and unlinks any dinner check). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.15, 8 December 2026 (accuracy fix: calories and macros are now calculated by the app from `config/foods.json`, not guessed by the model — see section 6b; setup no longer asks for age band twice; admin can edit sign-up and tester details). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -40,15 +40,19 @@ Testers must know this is a web preview and that real apps are coming. Use this 
   - `RESEND_API_KEY` (free Resend account, used only for the nightly digest)
   - `DIGEST_TO=abhpaul@gmail.com`
   - `CRON_SECRET` (random string; the digest endpoint rejects calls without it)
+  - `config/foods.json` is not an environment variable but is config in the same spirit — per-100g kcal/protein/carbs/fibre for common foods, each with a `source` (IFCT 2017 for Indian dishes, package-label values for packaged items), plus standard portion gram weights (katori, roti, slice, teaspoon, tablespoon, spoon of ghee or oil, glass). See section 6b.
 
 ### Model adapter (important)
 
-All AI calls go through one module, `lib/ai/estimate.ts`, exposing two functions:
+All AI calls go through one module, `lib/ai/estimate.ts`:
 
-- `estimateMeal(imageBase64, note, testerContext) -> MealEstimate`
-- `applyRefill(currentEstimate, refillText) -> MealEstimate`
+- `estimateMeal(imageBase64, note, testerContext) -> {estimate, breakdown}`
+- `estimateMealFromDescription(description, note, testerContext) -> {estimate, breakdown}`
+- `applyRefill(existingBreakdown, existingConfidence, refillText) -> {estimate, breakdown}`
 
-The alpha uses Claude Haiku 5.5 through the Anthropic API, sending the photo as an image block. Read `MODEL_PROVIDER` and `MODEL_ID` from the environment so a later switch is a configuration change; only the Anthropic provider needs to be implemented now. Ask for JSON output matching the schema in section 8, validate it with zod, retry once on invalid JSON, time out after 25 seconds and show a friendly retry message. No other file may call a model API directly. Switching model must be a change of environment variables only.
+The model's job is recognition only — see section 6b for why and how the resulting numbers are calculated instead of guessed. The alpha uses Claude Haiku 5.5 through the Anthropic API, sending the photo as an image block. Read `MODEL_PROVIDER` and `MODEL_ID` from the environment so a later switch is a configuration change; only the Anthropic provider needs to be implemented now. Ask for structured output via forced tool use, validate it with zod, retry once on invalid output, time out after 25 seconds and show a friendly retry message. No other file may call a model API directly. Switching model must be a change of environment variables only.
+
+Meals logged before this change (`estimate_method = "model"`) have no breakdown to recalculate from, so their refills keep working the old way, through `applyRefillLegacy(currentEstimate, refillText) -> LegacyMealEstimate`, which re-estimates the whole meal the way the model always used to. New meals never use this.
 
 ## 3. Access
 
@@ -139,8 +143,8 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Checkbox `I am 18 or older and I agree` plus button `Start`. Store consent with timestamp and the consent text version.
 
 ### T2 Quick setup (first visit only)
-- First name (prefilled from admin, editable).
-- Age band: 18 to 30, 30 to 40, 40 to 50, 50 to 60, 60+.
+- First name (prefilled from the sign-up or from admin, editable).
+- Age band: 18 to 30, 30 to 40, 40 to 50, 50 to 60, 60+ — only asked here if the tester's sign-up doesn't already have one. If it does, a locked line shows instead: `Age band: 40 to 50 · Change` (tap `Change` to edit). `testers.age_band` is the single source of truth for age band everywhere (A9, A3, the Today missing-info card, T2, targets) — if T2 asks and the tester answers, that answer is saved there too, so the Today card never asks again for the same thing.
 - Sex: woman, man, prefer not to say.
 - Weight in kg, optional, with the hint `Helps estimate activity calories. You can skip this.`
 - Goal: Eat better, Lose a little, Build strength.
@@ -161,12 +165,12 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Optional note field: `Anything the photo can't show? For example, cooked in ghee.`
 - `Can't take a photo? Describe it instead`: for a meal that can't be photographed (already finished, a drink, etc.), a typed description replaces the photo and goes through the same confidence routing below, using a text-only model call. Each meal stores an `entry_type` of `photo` or `described`; described entries show on Today exactly like photo entries, with no visual difference.
 - Show a progress state while the model runs.
-- Estimate card shows: detected items with portions, calorie range (low to high) and best estimate, protein, carbs and fibre ranges, and `How sure` as a percentage with a bar.
+- Estimate card shows: detected items with portions, calorie range (low to high) and best estimate, protein, carbs and fibre ranges, `How sure` as a percentage with a bar, and a per-item breakdown (item, grams, kcal) below the items list — see section 6b.
 - Confidence routing, computed by the app from the model's confidence value:
   - 0.85 and above: logged straight away, with an `Edit` link.
-  - 0.60 to 0.85: one question card from the model, with 2 to 4 answer chips and an `I'm not sure` chip. Answering re-runs the estimate once with the answer added. `I'm not sure` keeps the wider range.
-  - Below 0.60: show the model's top three guesses for the main dish, plus `Type the dish`. Picking one re-runs the estimate once.
-- Never more than one question per meal.
+  - 0.60 to 0.85: one question card from the model, with 2 to 4 answer chips and an `I'm not sure` chip. Answering updates only that one item's grams and totals, calculated in the app — no model call (section 6b). `I'm not sure` keeps the wider range.
+  - Below 0.60: show the model's top three guesses for the main dish, plus `Type the dish`. Picking one re-runs recognition once (this is a new identification, not a calorie guess).
+- Never more than one question per meal, and a question is only asked when a different answer would actually change the grams.
 - Below the card: `Was this about right?` with `Yes` and `Not quite`. `Not quite` opens a simple edit of items and portions and counts as a correction.
 
 ### T5 Refills (meal stays open for 60 minutes)
@@ -174,7 +178,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - The meal card shows `Meal open, add more food for 60 min` with a countdown.
 - Quick chips: `+1 roti`, `+1 katori`, `+1 spoon ghee`, `+1 bowl curd`, `+1 glass chaas`.
 - Text box: `Had more? Type or speak it.` Hint under it: `Tap the mic on your keyboard to speak, in English or Hindi.` Example placeholder: `2 more rotis with ghee, 1 bowl curd`.
-- Each refill calls `applyRefill`, updates the same meal and never asks a question. The meal's `initial_estimate` (the estimate exactly as first logged, photo or described) is written once and never overwritten, so photo-only accuracy can be compared against photo-plus-refills later. Each `refills` row stores the calorie range and best estimate both before and after that refill.
+- Each refill maps the added food to `food_id` and grams the same way a fresh meal does, then recalculates (section 6b) and never asks a question. The meal's `initial_estimate` (the estimate exactly as first logged, photo or described) is written once and never overwritten, so photo-only accuracy can be compared against photo-plus-refills later. Each `refills` row stores the calorie range and best estimate both before and after that refill.
 - After 60 minutes or `Done`, the meal closes. A late refill can still be added from the meal's detail view and is flagged as late.
 - **Testing aid, not a tester feature:** the meal detail view accepts a "simulate minutes elapsed" override, but only takes effect when the request's browser also carries the admin session cookie (`tl_admin_session`) — otherwise it's ignored and real elapsed time is used. This exists solely so the 60-minute window can be tested without waiting.
 - **Delete this meal:** a link at the bottom of the meal detail view. Confirming shows `Delete <slot label>, about <kcal_best> kcal? This can't be undone.` Deletes the meal and its refills; any spot check on that meal is deleted too (it can't exist without a meal); a dinner check that pointed at that meal is unlinked (its own answers stay). Today and the day's report reflect the deletion immediately. Logs a `meal_deleted` event (tester, date, slot, who deleted it) with no meal details, so A6 can show how often testers delete without storing why.
@@ -233,7 +237,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   - **Delete:** permanently removes the tester and all their data in every table (consents, meals, refills, water, activities, day status, dinner checks, deposits, survey answers, events) in one database transaction, so nothing is left half-removed. Before deleting, shows exactly what will be removed and requires typing the tester's code (for example T07) to confirm. After deleting, the tester's link stops working and they disappear from the board and results.
   - Pause and Delete are visually separate from Copy link and Reset link, and Delete is in `--alert` red (#B8452B) so it can't be tapped by mistake.
 - **A2 Board:** grid of testers by calendar date by slot, showing each tester's own day number for that date; a slot not yet logged on today's date reads "not yet", only a past date reads "missed", and a date before a tester's own `start_date` reads practice or blank; water and activity sent or not; report viewed or not. Filter by date.
-- **A3 Tester detail:** all meals with items, ranges, confidence, the question asked and answer, refills, corrections, a Delete and a Move-to-another-slot action per meal (same effect as T5's, for fixing duplicates or a WhatsApp-fallback meal logged in the wrong slot). `Log for this tester` lets the admin add a meal (upload photo, note), refills, water and activity on the tester's behalf; such entries are marked `logged by admin`.
+- **A3 Tester detail:** all meals with items, ranges, confidence, the question asked and answer, refills, corrections, a Delete and a Move-to-another-slot action per meal (same effect as T5's, for fixing duplicates or a WhatsApp-fallback meal logged in the wrong slot). Meals logged with the table method (section 6b) show a per-item breakdown (item, grams, kcal, flagged `unverified` where it applies) next to the spot-check box. `Log for this tester` lets the admin add a meal (upload photo, note), refills, water and activity on the tester's behalf; such entries are marked `logged by admin`.
   - **Interim (B3, replaced by this once built):** a minimal read-only page at `/admin/debug/[testerCode]/[date]` showing that day's meals (with both `initial_estimate` and the current, possibly-refilled values), refills, `water_ml`, activities, and the `water_not_sent`/`activity_not_sent` flags.
 - **A4 Dinner checks:** for each check, the tester's true counts beside the estimate, and an `inside range` yes or no that the admin confirms.
 - **A5 Deposits:** offered, claimed paid, confirmed received, refund requested, refunded on. "Confirmed received" is the admin's own attestation after checking their own UPI app for a matching ₹99 credit (the app has no payment gateway, so there's no automatic verification) — an optional free-text field lets them note what they matched it against (a UTR, a payer name) for their own record.
@@ -255,31 +259,75 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 ## 6. Data model (minimum)
 
-- `testers` (id, code, first_name, token, age_band, sex, weight_kg, goal, focus_areas, targets json, status, start_date — this tester's own day 1, include_in_results bool, created_at)
+- `testers` (id, code, first_name, token, age_band, sex, weight_kg, goal, focus_areas, targets json, status, start_date — this tester's own day 1, include_in_results bool, created_at) — `age_band` here is the single source of truth (section 6b's T2 note); `signups` no longer has its own copy.
 - `consents` (tester_id, text_version, agreed_at)
-- `meals` (id, tester_id, date, slot, entry_type photo or described, initial_estimate json — the estimate as first logged, never overwritten, items json, kcal_low, kcal_high, kcal_best, protein, carbs, fibre ranges, confidence, confidence_reasons, question, answer, picked_option, corrected bool, logged_by, is_practice, opened_at, closed_at)
+- `meals` (id, tester_id, date, slot, entry_type photo or described, initial_estimate json — the estimate as first logged, never overwritten, items json, kcal_low, kcal_high, kcal_best, protein, carbs, fibre ranges, confidence, confidence_reasons, question, answer, picked_option, corrected bool, logged_by, is_practice, opened_at, closed_at, estimate_method — `"model"` (legacy, the whole meal guessed by the model) or `"table"` (calculated from `config/foods.json`, section 6b), breakdown json nullable — the per-item food_id/grams/kcal detail behind a `"table"` estimate, null for `"model"` meals)
 - `refills` (tester_id, meal_id, text, kcal_low/high/best before and after, is_late, created_at)
 - `activities` (tester_id, date, type, minutes, intensity, steps, kcal_burned, is_rough)
 - `day_status` (tester_id, date, finished_early bool, report_viewed_at, water_not_sent, activity_not_sent, water_ml — a running total for the day, not a separate log table)
 - `dinner_checks` (tester_id, date, meal_id nullable — see T8, counts json, text, inside_range nullable until the admin confirms in A4)
 - `deposits` (tester_id, offered_at, status, claimed_at, declined_at, confirmed_at, refund_requested_at, refunded_at, reference nullable — the admin's own note on what they matched in their UPI app) — one row per tester, created the first time the founding-offer card renders
 - `survey_responses` (tester_id, answers json, submitted_at)
-- `signups` (tester_id, first_name, age_band, whatsapp_number, city, phone_type, home_food, availability, how_heard, referred_by, contact_consent, admin_edited_at, status, created_at) — one row per `/join` submission, for A9. All the new fields are nullable in the database (pre-existing rows like `J01` predate them) but required at `/join` itself except `how_heard` and `referred_by`. `admin_edited_at` is set whenever the Edit details form (A9/A3) is saved.
+- `signups` (tester_id, first_name, whatsapp_number, city, phone_type, home_food, availability, how_heard, referred_by, contact_consent, admin_edited_at, status, created_at) — one row per `/join` submission, for A9. All the new fields are nullable in the database (pre-existing rows like `J01` predate them) but required at `/join` itself except `how_heard` and `referred_by`. `admin_edited_at` is set whenever the Edit details form (A9/A3) is saved. No `age_band` column here — see `testers.age_band` above.
 - `spot_checks` (tester_id, meal_id, reference_kcal, source, created_at) — an admin-entered known calorie figure, checked against both the current and the initial estimate
 - `events` (tester_id, name, props json, at) for screen views and taps
 - `digest_log` (date, sent_at, status) — not tester-scoped, so not part of the tester delete batch
 
+## 6b. Estimation method
+
+**Why this exists.** A spot check on 8 December showed the model inventing calories: given 3 slices of white bread plus about 45 g of peanut butter, it correctly identified the items and the grams, but returned 650 to 850 kcal (best 740) for a meal that is actually about 505 kcal by the package-label values. It was guessing at a number it had no way to calculate, not misreading the plate.
+
+**Who does what.** The model's only job is recognition: for each item on the plate, which food (a `food_id` from `config/foods.json`, or `"unknown"` plus a name when nothing on the list is a reasonable match), and roughly how much, as a grams range (low, best, high). The model never states a calorie or macro number for a known food. The app calculates calories and macros for each item from `config/foods.json` and sums them — this is `lib/nutrition.ts`, the only place that does this arithmetic. An `"unknown"` item falls back to the model's own rough guess for that one item only, flagged `unverified` in the breakdown and counted in the confidence (below).
+
+**Ranges and confidence.** Each item's kcal/protein/carbs/fibre range comes from running its grams-low and grams-high through the food's per-100g rates, then summed across items for the meal's range — the same method used for the best estimate, just at the low and high grams. When the cooking style suggests oil or ghee that might not be visible in a photo (fried, ghee, oil, tadka, butter, sautéed, roasted), the high end of that item's kcal gets a flat widening of about one teaspoon's worth (45 kcal), on top of the grams-high figure. Any `unverified` item (an `"unknown"` food_id) adds a line to `confidence_reasons` and caps the meal's overall confidence at 0.75, however confident the model was about the items themselves.
+
+**The one-question rule.** If confidence is below 0.85, the model may ask exactly one question, about exactly one item, whose answer only changes that item's grams (for example "How much peanut butter per slice?" with options Thin / Normal / Thick, each carrying its own grams range). The model only asks when a different answer would actually lead to different grams — if every plausible answer is the same weight, it asks nothing. Answering is deterministic: the app recalculates just that one item from the chosen option's grams and re-sums the meal, with no second model call, so an answer can never change the model's read of the rest of the plate.
+
+**Refills.** A refill is recognised the same way a fresh meal is — food_id and grams for just the added food, no calories from the model — then merged into the existing per-item breakdown (added to a matching item by `food_id`, or appended as a new one) and recalculated. Never a full re-estimate of the whole meal.
+
+**Unknown items and `estimate_method`.** Meals logged before this change keep their original numbers exactly as they were (`initial_estimate` is never touched) and are marked `estimate_method = "model"` — their refills keep using the old whole-meal re-estimate, since they have no per-item breakdown to recalculate from. New meals are marked `estimate_method = "table"` and carry a `breakdown` (per food_id/grams/kcal) alongside the usual totals, so the two methods' accuracy can be compared later.
+
+**Worked example (the spot check above).** 3 slices of white bread (about 90 g) plus 45 g of peanut butter comes to about 504 kcal by `config/foods.json`'s package-label values — bread_white at 265 kcal/100g, peanut_butter at 588 kcal/100g — against the 650-850 kcal (best 740) the model had been inventing for the same plate.
+
 ## 7. Prompts
 
-### Meal photo prompt (system plus user)
+### Meal photo prompt (system plus user) — recognition only, see section 6b
 
-You are a nutrition estimator for Indian home food. Look at this meal photo and the tester's note. List each food item with your best guess of the dish, the portion (katori, number of rotis, pieces or grams) and how it was likely cooked. For the whole plate, give calories as a low to high range and a best estimate, and grams of protein, carbohydrates and fibre, each as a range. Use values from the Indian Food Composition Tables (IFCT 2017) where possible. Give a confidence score from 0 to 1 based on visible factors only: whether each dish is recognisable, whether there is a reference for portion size, how much hidden oil or ghee is likely, and whether dishes are mixed. List what lowers confidence. If confidence is below 0.85, write the one question that would most improve the estimate, with 2 to 4 short answer options. If confidence is below 0.60, also give your top three guesses for the main dish. Reply only with JSON in the given schema.
+You are recognising food in a photo of an Indian home meal, for a nutrition app. Look at this meal photo and the tester's note. You never estimate, calculate, or state calories, kcal, protein, carbs or fibre yourself — another part of the system looks those up from a food table and calculates them from the grams you give. Your only job is recognising what's on the plate and roughly how much of it there is. For each item, give a `food_id` from the food list if it matches, or exactly `"unknown"` plus your own rough fallback calories for just that one item if nothing matches. For every item also give a portion label, a grams range (low, best, high), and cooking style where visible or likely. Give an overall confidence score from 0 to 1 based only on how sure you are of the items and their grams. If confidence is below 0.85, you may ask exactly one question about exactly one item, whose answer changes only that item's grams, with 2 to 4 options each carrying their own grams — only if a different answer would actually change the grams. If confidence is below 0.60, also give your top three guesses for the main dish.
 
-### Refill prompt
+### Refill prompt — recognition only
+
+You are recognising ONLY the extra food described in a refill note — not the whole meal, just what was added. Same recognition rules as above. A refill never asks a question and never gives top guesses.
+
+### Legacy refill prompt (meals with `estimate_method = "model"` only)
 
 This is a refill for the same meal. Current estimate: <JSON>. Refill: "<text>". Match each item to dishes already identified where possible, add the new portions, and return the updated JSON for the whole meal. Do not ask a question. Set `question` to null.
 
 ## 8. Estimate JSON schema
+
+The model's own recognition output (no calories):
+
+```json
+{
+  "items": [
+    {
+      "food_id": "dal_tadka",
+      "name": "dal tadka",
+      "portion_label": "1 katori",
+      "grams_low": 140,
+      "grams_best": 150,
+      "grams_high": 160,
+      "cooking": "tempered with ghee"
+    }
+  ],
+  "confidence": 0.78,
+  "confidence_reasons": ["oil level not visible"],
+  "question": {"text": "How much oil went in?", "item_index": 0, "options": [{"label": "Low", "grams_low": 140, "grams_best": 145, "grams_high": 150}]},
+  "top_guesses": null
+}
+```
+
+The stored/displayed shape, after the app calculates calories and macros from `config/foods.json` (`lib/nutrition.ts`'s `buildEstimate`) — this is what's saved on `meals` and what the tester and admin screens render:
 
 ```json
 {
@@ -291,7 +339,7 @@ This is a refill for the same meal. Current estimate: <JSON>. Refill: "<text>". 
   "fibre_g_range": [9, 12],
   "confidence": 0.78,
   "confidence_reasons": ["oil level not visible"],
-  "question": {"text": "How much oil went in?", "options": ["Low", "Normal", "High"]},
+  "question": {"text": "How much oil went in?", "itemIndex": 0, "options": [{"label": "Low", "gramsLow": 140, "gramsBest": 145, "gramsHigh": 150}]},
   "top_guesses": null
 }
 ```
@@ -333,6 +381,10 @@ This is a refill for the same meal. Current estimate: <JSON>. Refill: "<text>". 
 - Each T8 card can be previewed via the admin-only override; the founding offer's UPI button and copy-to-clipboard fallback both work; "I've paid" and "Not for me" each record correctly and A5 shows the right status through to refunded.
 - A "delete my data" request from T9 shows up on A1, and deleting a tester there (typed-code confirmation) removes every row in every tester-linked table.
 - A6 shows correct, different numbers with demo testers included vs excluded, and every CSV export opens cleanly in a spreadsheet app.
+- 3 slices of white bread (90 g) plus 45 g of peanut butter comes out at about 505 kcal, range roughly 430 to 600 — not the 650 to 850 kcal the model used to invent for the same plate.
+- 2 rotis plus 1 katori dal plus 1 katori rice plus 1 tsp ghee comes out within the values implied by `config/foods.json` for those items and grams.
+- Answering a peanut-butter portion question with "Thick" raises the meal's total, with no second model call.
+- A tester whose sign-up already has an age band is never asked for it again in T2; one answered there also stops the Today missing-info card from asking.
 
 ## 12. Out of scope for the alpha
 

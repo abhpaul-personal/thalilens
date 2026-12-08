@@ -19,6 +19,7 @@ import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
 import { defaultStartDate, todayIST } from "@/lib/date";
 import type { MealEstimate } from "@/lib/ai/estimate";
+import type { ResolvedItem } from "@/lib/nutrition";
 
 export const CONSENT_TEXT_VERSION = "v1-2026-12-05";
 
@@ -238,6 +239,8 @@ export async function createMeal(params: {
   slot: string;
   entryType: "photo" | "described";
   estimate: MealEstimate;
+  breakdown?: ResolvedItem[] | null;
+  estimateMethod?: "model" | "table";
   answer?: string | null;
   pickedOption?: string | null;
   isPractice: boolean;
@@ -265,6 +268,8 @@ export async function createMeal(params: {
       confidence: estimate.confidence,
       confidenceReasons: estimate.confidence_reasons,
       question: estimate.question,
+      estimateMethod: params.estimateMethod ?? "model",
+      breakdown: params.breakdown ?? null,
       answer: params.answer ?? null,
       pickedOption: params.pickedOption ?? null,
       isPractice: params.isPractice,
@@ -343,6 +348,7 @@ export async function addRefillToMeal(params: {
   text: string;
   before: MealEstimate;
   after: MealEstimate;
+  afterBreakdown?: ResolvedItem[] | null;
   isLate: boolean;
   loggedBy?: string;
 }) {
@@ -379,6 +385,7 @@ export async function addRefillToMeal(params: {
         fibreHigh: after.fibre_g_range[1],
         confidence: after.confidence,
         confidenceReasons: after.confidence_reasons,
+        ...(params.afterBreakdown !== undefined ? { breakdown: params.afterBreakdown } : {}),
       })
       .where(eq(meals.id, params.mealId))
       .returning(),
@@ -710,7 +717,6 @@ export async function createSignup(
   testerId: string,
   fields: {
     firstName: string;
-    ageBand?: string;
     whatsappNumber?: string;
     city?: string;
     phoneType?: string;
@@ -739,12 +745,15 @@ export async function getSignupForTester(testerId: string) {
 
 // T0 backfill (A9 bug fix): lets a tester who signed up before the
 // WhatsApp number / age band fields existed fill them in from a card on
-// Today. Only touches the two fields the card asks for.
+// Today. Only touches the two fields the card asks for. Age band always
+// lives on testers (the single source of truth), never on signups.
 export async function updateSignupContactInfo(
   testerId: string,
   fields: { whatsappNumber?: string; ageBand?: string }
 ) {
-  await db.update(signups).set(fields).where(eq(signups.testerId, testerId));
+  if (fields.whatsappNumber) {
+    await db.update(signups).set({ whatsappNumber: fields.whatsappNumber }).where(eq(signups.testerId, testerId));
+  }
   if (fields.ageBand) {
     await db.update(testers).set({ ageBand: fields.ageBand }).where(eq(testers.id, testerId));
   }
@@ -782,7 +791,6 @@ export async function adminEditTesterAndSignup(testerId: string, fields: AdminSi
     firstName: fields.firstName,
     whatsappNumber: fields.whatsappNumber || null,
     city: fields.city || null,
-    ageBand: fields.ageBand,
     phoneType: fields.phoneType,
     homeFood: fields.homeFood,
     availability: fields.availability,
