@@ -3,6 +3,8 @@ import { listAllSignups } from "@/lib/data";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { SignupStatusSelect } from "@/components/admin/SignupStatusSelect";
+import { TesterLinkCell } from "@/components/admin/TesterLinkCell";
+import { TesterDangerActions } from "@/components/admin/TesterDangerActions";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +26,7 @@ export default async function AdminSignupsPage() {
 
         <Card className="p-0 overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full text-[15px] min-w-[600px]">
+            <table className="w-full text-[15px] min-w-[900px]">
               <thead>
                 <tr className="text-left text-[13px] text-label uppercase tracking-wide border-b border-line">
                   <th className="px-4 py-3">Joined</th>
@@ -32,6 +34,8 @@ export default async function AdminSignupsPage() {
                   <th className="px-4 py-3">Name</th>
                   <th className="px-4 py-3">Age band</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Link</th>
+                  <th className="px-4 py-3">Manage</th>
                 </tr>
               </thead>
               <tbody>
@@ -46,11 +50,25 @@ export default async function AdminSignupsPage() {
                     <td className="px-4 py-3">
                       <SignupStatusSelect id={signup.id} status={signup.status} />
                     </td>
+                    <td className="px-4 py-3">
+                      {/* /join already creates the tester and signs them in
+                          immediately (T0) — there is no separate "create"
+                          step, so this just re-shows their existing link. */}
+                      <TesterLinkCell testerId={tester.id} initialToken={tester.token} />
+                    </td>
+                    <td className="px-4 py-3">
+                      <TesterDangerActions
+                        testerId={tester.id}
+                        code={tester.code}
+                        firstName={tester.firstName}
+                        status={tester.status}
+                      />
+                    </td>
                   </tr>
                 ))}
                 {rows.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-6 text-center text-ink-2">
+                    <td colSpan={7} className="px-4 py-6 text-center text-ink-2">
                       No sign-ups yet.
                     </td>
                   </tr>
