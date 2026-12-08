@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Resend } from "resend";
 import { buildDigest } from "@/lib/digest";
 import { getDigestLogForDate, markDigestSent } from "@/lib/data";
-import { todayIST, testStartDate, surveyDate } from "@/lib/date";
+import { todayIST, testWindowStart, digestWindowEnd } from "@/lib/date";
 
 // Vercel Cron sends the secret only in the Authorization header, never a
 // query parameter, so it can't leak into access logs.
@@ -18,7 +18,7 @@ export async function GET(req: NextRequest) {
   }
 
   const date = todayIST();
-  if (date < testStartDate() || date > surveyDate()) {
+  if (date < testWindowStart() || date > digestWindowEnd()) {
     return NextResponse.json({ skipped: true, reason: "Outside the digest window.", date });
   }
 

@@ -6,7 +6,7 @@ import {
   getDayStatus,
   listActivitiesForDate,
 } from "@/lib/data";
-import { todayIST, dayOfTest, isBeforeTestStart, testStartDate } from "@/lib/date";
+import { todayIST, dayOfTestFor, isBeforeStartFor } from "@/lib/date";
 import { formatLongDate } from "@/lib/format";
 import { SLOTS } from "@/lib/slots";
 import { Screen } from "@/components/ui/Screen";
@@ -28,8 +28,8 @@ export default async function TodayPage() {
   if (!tester.goal) redirect("/setup");
 
   const today = todayIST();
-  const day = dayOfTest(today);
-  const beforeStart = isBeforeTestStart(today);
+  const day = dayOfTestFor(tester.startDate, today);
+  const beforeStart = isBeforeStartFor(tester.startDate, today);
   const meals = await listMealsForDate(tester.id, today);
   const dayStatus = await getDayStatus(tester.id, today);
   const todaysActivities = await listActivitiesForDate(tester.id, today);
@@ -53,8 +53,8 @@ export default async function TodayPage() {
       {beforeStart && (
         <Card className="bg-amber-tint border-none">
           <p className="text-[15px] text-ink">
-            The test starts on {formatLongDate(testStartDate())}. You can try
-            a photo now to get used to it.
+            Your 7 days start on {tester.startDate ? formatLongDate(tester.startDate) : "your start date"}.
+            You can try a photo now to get used to it.
           </p>
         </Card>
       )}

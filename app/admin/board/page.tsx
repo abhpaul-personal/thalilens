@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { listTesters, listMealsForDate, getDayStatus } from "@/lib/data";
-import { todayIST, testStartDate } from "@/lib/date";
+import { todayIST, dayOfTestFor } from "@/lib/date";
 import { SLOTS } from "@/lib/slots";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
@@ -11,13 +11,14 @@ export const dynamic = "force-dynamic";
 function slotState(
   slotMeals: { isPractice: boolean }[],
   date: string,
-  today: string
+  today: string,
+  startDate: string | null
 ): "logged" | "practice" | "not-yet" | "missed" | "n/a" {
   if (slotMeals.length > 0) {
     return slotMeals.some((m) => m.isPractice) ? "practice" : "logged";
   }
   if (date === today) return "not-yet";
-  if (date < testStartDate()) return "n/a";
+  if (!startDate || date < startDate) return "n/a";
   return "missed";
 }
 
@@ -97,6 +98,7 @@ export default async function BoardPage({
             <thead>
               <tr className="text-left text-[12px] text-label uppercase tracking-wide border-b border-line">
                 <th className="px-3 py-3">Tester</th>
+                <th className="px-3 py-3">Day</th>
                 {SLOTS.map((s) => (
                   <th key={s.slug} className="px-3 py-3">
                     {s.label}
@@ -118,9 +120,14 @@ export default async function BoardPage({
                       {tester.code} — {tester.firstName}
                     </Link>
                   </td>
+                  <td className="px-3 py-3 text-ink-2">
+                    {dayOfTestFor(tester.startDate, date) > 0
+                      ? `Day ${dayOfTestFor(tester.startDate, date)} of 7`
+                      : "Practice"}
+                  </td>
                   {SLOTS.map((s) => {
                     const slotMeals = meals.filter((m) => m.slot === s.slug);
-                    const state = slotState(slotMeals, date, today);
+                    const state = slotState(slotMeals, date, today, tester.startDate);
                     return (
                       <td key={s.slug} className={`px-3 py-3 ${STATE_CLASS[state]}`}>
                         {STATE_LABEL[state]}

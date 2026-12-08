@@ -36,6 +36,13 @@
       "when": 1796631448112,
       "tag": "0005_strong_inhumans",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796702284613,
+      "tag": "0006_lively_rick_jones",
+      "breakpoints": true
     }
   ]
 }

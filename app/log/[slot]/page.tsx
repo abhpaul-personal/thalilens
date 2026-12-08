@@ -1,7 +1,7 @@
 import { redirect, notFound } from "next/navigation";
 import { getTesterToken } from "@/lib/auth";
 import { getTesterByToken } from "@/lib/data";
-import { todayIST, isBeforeTestStart } from "@/lib/date";
+import { todayIST, isBeforeStartFor } from "@/lib/date";
 import { isValidSlot, slotLabel } from "@/lib/slots";
 import { Screen } from "@/components/ui/Screen";
 import { Label } from "@/components/ui/Label";
@@ -23,7 +23,7 @@ export default async function LogSlotPage({
   if (!tester.goal) redirect("/setup");
 
   const date = todayIST();
-  const isPractice = isBeforeTestStart(date);
+  const isPractice = isBeforeStartFor(tester.startDate, date);
 
   return (
     <Screen>

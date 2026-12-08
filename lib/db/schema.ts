@@ -24,6 +24,9 @@ export const testers = pgTable("testers", {
   focusAreas: jsonb("focus_areas").$type<string[]>(),
   targets: jsonb("targets").$type<Record<string, number>>(),
   status: text("status").notNull().default("active"),
+  // This tester's own day 1 (B6: rolling per-tester 7-day windows). Nullable
+  // only until the first migration backfills existing testers.
+  startDate: date("start_date"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 

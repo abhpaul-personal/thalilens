@@ -8,7 +8,7 @@ import {
   listEventsByNameOnDate,
 } from "@/lib/data";
 import { SLOTS } from "@/lib/slots";
-import { addDaysIST, istDateRangeUtc, testStartDate, dayOfTest } from "@/lib/date";
+import { addDaysIST, istDateRangeUtc, dayOfTestFor, isFinishedFor } from "@/lib/date";
 import { TYPO_FLAG_MINUTES_PER_DAY } from "@/lib/met";
 
 const SLOT_ABBR: Record<string, string> = {
@@ -23,8 +23,12 @@ export type DigestData = { subject: string; html: string; text: string };
 
 export async function buildDigest(date: string): Promise<DigestData> {
   const allTesters = await listTesters();
-  const testers = allTesters.filter((t) => t.status === "active");
-  const day = dayOfTest(date);
+  // Finished testers (past their own day 7) drop out of the nightly
+  // per-tester lines entirely — each tester's window is their own
+  // start_date, not one shared test date (B6: rolling per-tester windows).
+  const testers = allTesters.filter(
+    (t) => t.status === "active" && !isFinishedFor(t.startDate, date)
+  );
   const yesterday = addDaysIST(date, -1);
 
   const perTester = await Promise.all(
@@ -40,7 +44,9 @@ export async function buildDigest(date: string): Promise<DigestData> {
       const correctionsCount = meals.filter((m) => m.corrected).length;
       const totalActivityMinutes = activities.reduce((sum, a) => sum + a.minutes, 0);
 
-      const rangeMeals = await listMealsForDateRange(t.id, testStartDate(), date);
+      const rangeMeals = t.startDate
+        ? await listMealsForDateRange(t.id, t.startDate, date)
+        : [];
       const photoDays = new Set(
         rangeMeals.filter((m) => m.entryType === "photo").map((m) => m.date)
       ).size;
@@ -50,6 +56,7 @@ export async function buildDigest(date: string): Promise<DigestData> {
 
       return {
         tester: t,
+        day: dayOfTestFor(t.startDate, date),
         meals,
         activities,
         dayStatus,
@@ -77,8 +84,8 @@ export async function buildDigest(date: string): Promise<DigestData> {
     slotCounts[0]
   );
 
-  const nudgeToday = perTester.filter((p) => p.quietToday);
-  const nudgeTwoDays = perTester.filter((p) => p.quietTwoDays);
+  const nudgeToday = perTester.filter((p) => p.quietToday && p.day > 0);
+  const nudgeTwoDays = perTester.filter((p) => p.quietTwoDays && p.day > 0);
 
   const typoFlags = perTester.filter((p) => p.totalActivityMinutes > TYPO_FLAG_MINUTES_PER_DAY);
   const failedEvents = await listEventsByNameOnDate("estimate_failed", istDateRangeUtc(date));
@@ -89,7 +96,7 @@ export async function buildDigest(date: string): Promise<DigestData> {
     .join("; ");
 
   const lines: string[] = [];
-  lines.push(`Test so far — day ${day} of 7`);
+  lines.push(`Test so far — ${date}`);
   lines.push(`Active today: ${activeToday.length} of ${testers.length} testers`);
   lines.push(`On track for 5 of 7 photo days: ${onTrackCount} of ${testers.length}`);
   lines.push(`Today's weakest slot: ${weakestSlot.slot.label} (${weakestSlot.count} testers)`);
@@ -114,8 +121,9 @@ export async function buildDigest(date: string): Promise<DigestData> {
     const slotStr = SLOTS.map((s) =>
       p.meals.some((m) => m.slot === s.slug) ? SLOT_ABBR[s.slug] : "-"
     ).join(" ");
+    const dayLabel = p.day > 0 ? `Day ${p.day} of 7` : "practice";
     lines.push(
-      `  ${p.tester.firstName} (${p.tester.code}): ${slotStr} | refills ${p.refillsCount} | water ${
+      `  ${p.tester.firstName} (${p.tester.code}) [${dayLabel}]: ${slotStr} | refills ${p.refillsCount} | water ${
         p.dayStatus && !p.dayStatus.waterNotSent ? "sent" : "not sent"
       } | activity ${p.dayStatus && !p.dayStatus.activityNotSent ? "sent" : "not sent"} | corrections ${
         p.correctionsCount
@@ -144,7 +152,7 @@ export async function buildDigest(date: string): Promise<DigestData> {
   )}</pre>`;
 
   return {
-    subject: `ThaliLens Alpha, day ${day} of 7: ${activeToday.length} of ${testers.length} testers logged today`,
+    subject: `ThaliLens Alpha, ${date}: ${activeToday.length} of ${testers.length} testers logged today`,
     html,
     text,
   };

@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/Label";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { TesterLinkCell } from "@/components/admin/TesterLinkCell";
 import { TesterDangerActions } from "@/components/admin/TesterDangerActions";
+import { TesterStartDateCell } from "@/components/admin/TesterStartDateCell";
+import { SeedDemoTestersButton } from "@/components/admin/SeedDemoTestersButton";
 import { createTesterAction } from "./actions";
 
 export default async function AdminPage() {
@@ -58,10 +60,23 @@ export default async function AdminPage() {
                 className="bg-bg border border-line rounded-[12px] px-3 py-2 text-[15px] w-32"
               />
             </div>
+            <div className="flex flex-col gap-1">
+              <label className="text-[13px] text-ink-2">Start date (optional)</label>
+              <input
+                type="date"
+                name="startDate"
+                className="bg-bg border border-line rounded-[12px] px-3 py-2 text-[15px]"
+              />
+            </div>
             <PrimaryButton className="w-auto px-6 min-h-[44px] py-2.5">
               Create
             </PrimaryButton>
           </form>
+        </Card>
+
+        <Card>
+          <h2 className="text-[17px] font-semibold mb-2">Testing aid</h2>
+          <SeedDemoTestersButton />
         </Card>
 
         <Card className="p-0 overflow-hidden">
@@ -71,6 +86,7 @@ export default async function AdminPage() {
                 <th className="px-4 py-3">Code</th>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3">Start date</th>
                 <th className="px-4 py-3">Link</th>
                 <th className="px-4 py-3">Detail</th>
                 <th className="px-4 py-3">Manage</th>
@@ -82,6 +98,9 @@ export default async function AdminPage() {
                   <td className="px-4 py-3 font-semibold">{t.code}</td>
                   <td className="px-4 py-3">{t.firstName}</td>
                   <td className="px-4 py-3 text-ink-2">{t.status}</td>
+                  <td className="px-4 py-3">
+                    <TesterStartDateCell testerId={t.id} initialStartDate={t.startDate} />
+                  </td>
                   <td className="px-4 py-3">
                     <TesterLinkCell testerId={t.id} initialToken={t.token} />
                   </td>
@@ -105,7 +124,7 @@ export default async function AdminPage() {
               ))}
               {testers.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-ink-2">
+                  <td colSpan={7} className="px-4 py-6 text-center text-ink-2">
                     No testers yet.
                   </td>
                 </tr>

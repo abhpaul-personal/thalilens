@@ -13,6 +13,7 @@ import {
 import { eq, and, gte, lte, lt, desc } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
+import { defaultStartDate, todayIST } from "@/lib/date";
 import type { MealEstimate } from "@/lib/ai/estimate";
 
 export const CONSENT_TEXT_VERSION = "v1-2026-12-05";
@@ -21,13 +22,41 @@ export async function listTesters() {
   return db.select().from(testers).orderBy(testers.createdAt);
 }
 
-export async function createTester(code: string, firstName: string, ageBand?: string) {
+export async function createTester(
+  code: string,
+  firstName: string,
+  ageBand?: string,
+  startDate?: string
+) {
   const token = nanoid(22);
   const [row] = await db
     .insert(testers)
-    .values({ code, firstName, token, ageBand })
+    .values({ code, firstName, token, ageBand, startDate: startDate ?? defaultStartDate(todayIST()) })
     .returning();
   return row;
+}
+
+export async function updateTesterStartDate(testerId: string, startDate: string) {
+  const [row] = await db
+    .update(testers)
+    .set({ startDate })
+    .where(eq(testers.id, testerId))
+    .returning();
+  return row;
+}
+
+// Generates the next sequential self-signup code (J01, J02, ...), distinct
+// from admin-assigned codes like T07, so the two numbering schemes never collide.
+export async function nextSignupCode(): Promise<string> {
+  const all = await db.select({ code: testers.code }).from(testers);
+  const used = new Set(all.map((t) => t.code));
+  let n = 1;
+  let candidate = `J${String(n).padStart(2, "0")}`;
+  while (used.has(candidate)) {
+    n += 1;
+    candidate = `J${String(n).padStart(2, "0")}`;
+  }
+  return candidate;
 }
 
 export async function resetTesterToken(testerId: string) {

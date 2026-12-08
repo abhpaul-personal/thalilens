@@ -29,7 +29,7 @@ export default async function ReportPage({
   if (!tester) redirect("/link-needed");
   if (tester.status === "paused") redirect("/paused");
 
-  const date = clampToOwnTestDate(rawDate);
+  const date = clampToOwnTestDate(tester.startDate, rawDate);
   const isToday = date === todayIST();
 
   let unlocked = !isToday;
