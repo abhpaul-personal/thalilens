@@ -1,4 +1,5 @@
 import { Screen } from "@/components/ui/Screen";
+import { Logo } from "@/components/ui/Logo";
 import { ConsentForm } from "./ConsentForm";
 
 const CONSENT_POINTS = [
@@ -13,6 +14,7 @@ export default function ConsentPage() {
   return (
     <Screen>
       <div className="flex-1 flex flex-col gap-5 pt-2">
+        <Logo size={40} />
         <h1 className="text-[26px] font-bold tracking-[-0.5px]">
           Welcome to ThaliLens Alpha
         </h1>

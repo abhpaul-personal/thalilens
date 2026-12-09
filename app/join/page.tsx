@@ -3,6 +3,7 @@ import { todayIST, latestStartDate } from "@/lib/date";
 import { Screen } from "@/components/ui/Screen";
 import { Card } from "@/components/ui/Card";
 import { AlphaBadge } from "@/components/ui/AlphaBadge";
+import { Logo } from "@/components/ui/Logo";
 import { JoinForm } from "./JoinForm";
 import { parseSrc } from "@/lib/join";
 
@@ -28,6 +29,7 @@ export default async function JoinPage({
   return (
     <Screen>
       <div className="flex flex-col items-center gap-2 pt-6 text-center">
+        <Logo size={40} />
         <AlphaBadge />
         <h1 className="text-[26px] font-bold tracking-[-0.5px]">Welcome to ThaliLens Alpha</h1>
         <p className="text-[15px] text-ink-2">

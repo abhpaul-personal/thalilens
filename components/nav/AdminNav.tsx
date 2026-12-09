@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGrid, UserPlus, FileText, MoreHorizontal } from "lucide-react";
 import clsx from "@/lib/clsx";
+import { Logo } from "@/components/ui/Logo";
 
 type Badges = {
   newSignups: number;
@@ -72,7 +73,10 @@ export function AdminNav({ badges, children }: { badges: Badges; children: React
   return (
     <div className="flex min-h-screen">
       <aside className="hidden md:flex md:flex-col w-[200px] shrink-0 border-r border-line bg-card sticky top-0 h-screen overflow-y-auto py-3 px-2">
-        <div className="font-bold text-green px-2 pb-2">ThaliLens admin</div>
+        <div className="flex items-center gap-2 font-bold text-green px-2 pb-2">
+          <Logo size={20} />
+          ThaliLens admin
+        </div>
         {GROUPS.map((group) => (
           <div key={group.label} className="flex flex-col gap-0.5">
             <div className="text-[11px] text-label font-bold tracking-[0.06em] uppercase px-2 mt-2 mb-1">

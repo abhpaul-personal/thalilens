@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.18, 9 December 2026 (navigation: a tester bottom/top bar — Today, Snap with a time-based slot suggestion, Week with an unlocked-report badge, Me — and an admin sidebar/phone bar with action badges, new A10 Spot checks and A11 Requests pages; plus the previous update's "Your week" calendar, late logging, skipping meals, fasting days, "my usual meals", and `/join` optional fields with an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.19, 9 December 2026 (the ThaliLens logo: favicon, home-screen icons and web app manifest, plus the colour icon next to the wordmark in the top bar, admin sidebar, `/join` and the welcome screen; and the previous update's navigation — a tester bottom/top bar with a time-based Snap suggestion and an unlocked-report badge, an admin sidebar/phone bar with action badges, new A10 Spot checks and A11 Requests pages — plus the "Your week" calendar, late logging, skipping meals, fasting days, "my usual meals", and `/join` optional fields with an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -107,6 +107,10 @@ Light mode only for the alpha. No gradients, no shadows beyond a hairline border
 - One primary action per screen. No tables on tester screens.
 - Loading states show a calm message such as `Reading your plate...`, never a blank screen.
 - Plain, friendly wording. No emojis in the interface.
+
+### Logo
+
+Kit in `design/logo/`. `thalilens-icon-color.svg` (inlined as `components/ui/Logo.tsx`) sits next to the "ThaliLens" wordmark in the wide-screen top bar, the admin sidebar header, `/join` and the welcome screen. `thalilens-icon-mono-solid.svg` is the solid one-colour version, for anywhere only a single colour is allowed. `thalilens-logo-sketch-bw.svg` / `thalilens-icon-sketch-bw.svg` are the black-and-white sketch versions, for print and documents, not the app. Never stretched (always square, fixed aspect) or recoloured — the colour version keeps its own palette even on a dark background. Minimum size 24 px; below that use the icon mark alone, never the wordmark.
 
 ### Admin area
 Same colours and font, but it can be dense: tables and a desktop-friendly layout are fine.

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Home, Camera, Calendar, User } from "lucide-react";
 import clsx from "@/lib/clsx";
+import { Logo } from "@/components/ui/Logo";
 
 export type TesterNavTab = "today" | "week" | "me";
 
@@ -9,7 +10,10 @@ export type TesterNavTab = "today" | "week" | "me";
 export function TesterTopBar({ active, snapHref, weekBadge }: { active: TesterNavTab; snapHref: string; weekBadge: boolean }) {
   return (
     <nav className="hidden md:flex sticky top-0 bg-card border-b border-line items-center gap-[18px] px-5 py-2.5 text-[14px] z-20">
-      <span className="font-bold text-green">ThaliLens</span>
+      <span className="flex items-center gap-2 font-bold text-green">
+        <Logo size={22} />
+        ThaliLens
+      </span>
       <Link href="/today" className={active === "today" ? "text-green font-semibold" : "text-ink-2"}>
         Today
       </Link>

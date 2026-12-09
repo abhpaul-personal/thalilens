@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 140">
+<g transform="translate(10,10)"><rect width="120" height="120" rx="28" fill="#1F5C4A"/>
+<circle cx="60" cy="60" r="43" fill="none" stroke="#FBF7EF" stroke-width="3" stroke-dasharray="8 5"/>
+<circle cx="60" cy="60" r="34" fill="#FBF7EF"/>
+<circle cx="48" cy="66" r="16" fill="#E9C9A0"/>
+<circle cx="43" cy="60" r="2" fill="#C99A5E"/><circle cx="53" cy="71" r="1.6" fill="#C99A5E"/><circle cx="45" cy="73" r="1.5" fill="#C99A5E"/><circle cx="54" cy="60" r="1.2" fill="#C99A5E"/>
+<circle cx="74" cy="48" r="10.5" fill="#D6DBD8"/><circle cx="74" cy="48" r="8" fill="#F2B630"/>
+<circle cx="77" cy="72" r="9.5" fill="#D6DBD8"/><circle cx="77" cy="72" r="7" fill="#7DA35A"/>
+</g>
+<text x="150" y="88" font-family="Inter, Helvetica, Arial, sans-serif" font-size="58" font-weight="700" letter-spacing="-1.5" fill="#1E2B24">ThaliLens</text>
+</svg>
