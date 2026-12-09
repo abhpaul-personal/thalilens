@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { Chip } from "@/components/ui/Chip";
-import { joinAction } from "./actions";
+import { joinAction, logJoinFunnelEvent } from "./actions";
 
 const AGE_BANDS = ["18 to 30", "30 to 40", "40 to 50", "50 to 60", "60+"];
 const PHONE_TYPES = ["iPhone", "Android"];
@@ -34,7 +34,7 @@ function ChipGroup({
   );
 }
 
-export function JoinForm() {
+export function JoinForm({ src }: { src?: string }) {
   const [firstName, setFirstName] = useState("");
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [city, setCity] = useState("");
@@ -48,16 +48,20 @@ export function JoinForm() {
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+  const startedRef = useRef(false);
+
+  function markStarted() {
+    if (startedRef.current) return;
+    startedRef.current = true;
+    void logJoinFunnelEvent("join_form_started", src);
+  }
 
   const whatsappValid = /^[6-9]\d{9}$/.test(whatsappNumber.trim());
   const canSubmit =
     firstName.trim() &&
     whatsappValid &&
-    city.trim() &&
     ageBand &&
     phoneType &&
-    homeFood &&
-    availability &&
     consent;
 
   function handleSubmit(e: React.FormEvent) {
@@ -74,6 +78,7 @@ export function JoinForm() {
     formData.set("availability", availability ?? "");
     formData.set("howHeard", howHeard === "Other" ? howHeardOther.trim() : howHeard ?? "");
     formData.set("referredBy", referredBy.trim());
+    if (src) formData.set("src", src);
     formData.set("contactConsent", consent ? "1" : "");
     startTransition(async () => {
       const result = await joinAction(formData);
@@ -83,7 +88,7 @@ export function JoinForm() {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+    <form onSubmit={handleSubmit} onFocusCapture={markStarted} className="flex flex-col gap-5">
       <div className="flex flex-col gap-1">
         <label className="text-[15px] font-semibold">First name</label>
         <input
@@ -110,11 +115,10 @@ export function JoinForm() {
       </div>
 
       <div className="flex flex-col gap-1">
-        <label className="text-[15px] font-semibold">City</label>
+        <label className="text-[15px] font-semibold">City (optional)</label>
         <input
           value={city}
           onChange={(e) => setCity(e.target.value)}
-          required
           className="bg-card border border-line rounded-[16px] px-4 py-3 text-[15px]"
         />
       </div>
@@ -130,12 +134,12 @@ export function JoinForm() {
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-[15px] font-semibold">How often do you eat home-cooked food?</label>
+        <label className="text-[15px] font-semibold">How often do you eat home-cooked food? (optional)</label>
         <ChipGroup options={HOME_FOOD_OPTIONS} value={homeFood} onChange={setHomeFood} />
       </div>
 
       <div className="flex flex-col gap-2">
-        <label className="text-[15px] font-semibold">Can you log meals for 7 days in December?</label>
+        <label className="text-[15px] font-semibold">Can you log meals for 7 days in December? (optional)</label>
         <ChipGroup options={AVAILABILITY_OPTIONS} value={availability} onChange={setAvailability} />
       </div>
 

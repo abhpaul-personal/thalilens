@@ -72,11 +72,26 @@ export function ReportView({
               <span className="text-ink-2">
                 {s.count === 0
                   ? "not logged"
-                  : `${s.count} logged${s.entryTypes.includes("described") ? " (some described)" : ""}`}
+                  : `${s.count} logged${s.entryTypes.includes("described") ? " (some described)" : ""}${
+                      s.isLate ? " · late" : ""
+                    }`}
               </span>
             </li>
           ))}
         </ul>
+        {report.skippedMeals.length > 0 && (
+          <>
+            <Label className="mt-3 mb-2">Skipped</Label>
+            <ul className="flex flex-col gap-1">
+              {report.skippedMeals.map((s) => (
+                <li key={s.slug} className="flex justify-between text-[15px]">
+                  <span>{s.label}</span>
+                  <span className="text-ink-2">{s.reason}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </Card>
 
       <Card className="bg-green-tint border-none">

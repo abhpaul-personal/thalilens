@@ -17,6 +17,7 @@ export async function submitSetup(formData: FormData) {
   const weightKg = String(formData.get("weightKg") || "").trim();
   const goal = String(formData.get("goal") || "");
   const focusAreas = formData.getAll("focusAreas").map(String);
+  const usualSlots = formData.getAll("usualSlots").map(String);
 
   await completeSetup(tester.id, {
     firstName,
@@ -25,7 +26,8 @@ export async function submitSetup(formData: FormData) {
     weightKg: weightKg || undefined,
     goal,
     focusAreas,
+    usualSlots: usualSlots.length > 0 ? usualSlots : undefined,
   });
-  await logEvent(tester.id, "setup_completed", { ageBand, sex, goal, focusAreas });
+  await logEvent(tester.id, "setup_completed", { ageBand, sex, goal, focusAreas, usualSlots });
   redirect("/setup/targets");
 }

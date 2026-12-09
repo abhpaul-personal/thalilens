@@ -41,6 +41,36 @@ export function reportUnlockMinutesIST(): number {
 // T8 dinner check fires after dinner is logged, or after this time if not.
 export const DINNER_CHECK_FALLBACK_MINUTES_IST = 21 * 60;
 
+// --- Late logging (yesterday window) ---
+//
+// A tester can add, edit, skip or delete entries for yesterday until
+// today's REPORT_TIME closes it. No days older than yesterday.
+
+export function yesterdayIST(today: string = todayIST()): string {
+  return addDaysIST(today, -1);
+}
+
+export function lateWindowOpenNow(): boolean {
+  return minutesSinceMidnightIST() < reportUnlockMinutesIST();
+}
+
+// How many hours past that date's own REPORT_TIME (21:30 by default) an
+// entry logged right now would be — used to stamp meals.hoursLate.
+export function hoursLateSinceReportTime(dateStr: string): number {
+  const reportInstantUtcMs =
+    new Date(dateStr + "T00:00:00Z").getTime() -
+    IST_OFFSET_MIN * 60 * 1000 +
+    reportUnlockMinutesIST() * 60 * 1000;
+  return Math.max(0, (Date.now() - reportInstantUtcMs) / (1000 * 60 * 60));
+}
+
+// A tester may add/edit/skip/delete entries for `date` only if it's today,
+// or it's yesterday and the late window is still open.
+export function isLoggingDateEditable(date: string, today: string = todayIST()): boolean {
+  if (date === today) return true;
+  return date === yesterdayIST(today) && lateWindowOpenNow();
+}
+
 // The UTC instant range covering one Asia/Kolkata calendar day, for filtering
 // timestamp columns (e.g. events.at) by an IST date string.
 export function istDateRangeUtc(dateStr: string): { start: Date; end: Date } {

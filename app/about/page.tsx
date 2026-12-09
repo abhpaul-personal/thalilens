@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { ALPHA_BETA_LINE } from "@/lib/report";
 import { DeleteMyDataButton } from "@/components/DeleteMyDataButton";
+import { UsualMealsCard } from "@/components/UsualMealsCard";
+import { usualSlotsOrDefault } from "@/lib/slots";
 
 export default async function AboutPage() {
   const token = await getTesterToken();
@@ -34,6 +36,11 @@ export default async function AboutPage() {
           checked against ICMR-NIN targets for your age and goal. A confidence score tells you how
           sure it is; when it isn&apos;t sure, it asks one quick question instead of guessing.
         </p>
+      </Card>
+
+      <Card>
+        <h2 className="text-[17px] font-semibold mb-2">My usual meals</h2>
+        <UsualMealsCard initialUsualSlots={usualSlotsOrDefault(tester.usualSlots)} />
       </Card>
 
       <Card>

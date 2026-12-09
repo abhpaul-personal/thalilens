@@ -18,6 +18,7 @@ const EXPORTABLE: Record<string, (typeof schema)[keyof typeof schema]> = {
   events: schema.events,
   signups: schema.signups,
   digest_log: schema.digestLog,
+  skipped_meals: schema.skippedMeals,
 };
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ table: string }> }) {

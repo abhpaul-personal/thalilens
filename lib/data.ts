@@ -13,6 +13,7 @@ import {
   deposits,
   surveyResponses,
   signups,
+  skippedMeals,
 } from "@/lib/db/schema";
 import { eq, and, gte, lte, lt, desc } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -129,6 +130,7 @@ export async function completeSetup(
     weightKg?: string;
     goal: string;
     focusAreas: string[];
+    usualSlots?: string[];
   }
 ) {
   const targets = computeTargets(setup.sex, setup.goal);
@@ -142,6 +144,7 @@ export async function completeSetup(
       goal: setup.goal,
       focusAreas: setup.focusAreas,
       targets,
+      ...(setup.usualSlots ? { usualSlots: setup.usualSlots } : {}),
     })
     .where(eq(testers.id, testerId))
     .returning();
@@ -186,6 +189,7 @@ export async function deleteTesterCompletely(testerId: string) {
   await db.batch([
     db.delete(events).where(eq(events.testerId, testerId)),
     db.delete(spotChecks).where(eq(spotChecks.testerId, testerId)),
+    db.delete(skippedMeals).where(eq(skippedMeals.testerId, testerId)),
     db.delete(dinnerChecks).where(eq(dinnerChecks.testerId, testerId)),
     db.delete(deposits).where(eq(deposits.testerId, testerId)),
     db.delete(surveyResponses).where(eq(surveyResponses.testerId, testerId)),
@@ -244,6 +248,8 @@ export async function createMeal(params: {
   answer?: string | null;
   pickedOption?: string | null;
   isPractice: boolean;
+  isLate?: boolean;
+  hoursLate?: number | null;
   loggedBy?: string;
 }) {
   const { estimate } = params;
@@ -273,9 +279,15 @@ export async function createMeal(params: {
       answer: params.answer ?? null,
       pickedOption: params.pickedOption ?? null,
       isPractice: params.isPractice,
+      isLate: params.isLate ?? false,
+      hoursLate: params.hoursLate ?? null,
       loggedBy: params.loggedBy ?? "tester",
     })
     .returning();
+  // Logging a meal supersedes any earlier skip for the same slot/day (for
+  // example a slot auto-skipped by "Fasting today" that the tester then
+  // decides to log after all).
+  await unskipMeal(params.testerId, params.date, params.slot);
   return row;
 }
 
@@ -724,6 +736,7 @@ export async function createSignup(
     availability?: string;
     howHeard?: string;
     referredBy?: string;
+    src?: string;
     contactConsent: boolean;
   }
 ) {
@@ -833,6 +846,83 @@ export async function requestDataDeletion(testerId: string) {
 
 export async function acknowledgeDataDeletionRequest(testerId: string) {
   await logEvent(testerId, "delete_data_handled");
+}
+
+// --- Skip a meal / fasting day / usual meals ---
+
+export async function getSkippedMeal(testerId: string, date: string, slot: string) {
+  const [row] = await db
+    .select()
+    .from(skippedMeals)
+    .where(and(eq(skippedMeals.testerId, testerId), eq(skippedMeals.date, date), eq(skippedMeals.slot, slot)));
+  return row ?? null;
+}
+
+export async function listSkippedMealsForDate(testerId: string, date: string) {
+  return db
+    .select()
+    .from(skippedMeals)
+    .where(and(eq(skippedMeals.testerId, testerId), eq(skippedMeals.date, date)));
+}
+
+export async function listAllSkippedMeals() {
+  return db.select().from(skippedMeals);
+}
+
+export async function skipMeal(testerId: string, date: string, slot: string, reason: string) {
+  const [row] = await db
+    .insert(skippedMeals)
+    .values({ testerId, date, slot, reason })
+    .onConflictDoUpdate({
+      target: [skippedMeals.testerId, skippedMeals.date, skippedMeals.slot],
+      set: { reason },
+    })
+    .returning();
+  return row;
+}
+
+export async function unskipMeal(testerId: string, date: string, slot: string) {
+  await db
+    .delete(skippedMeals)
+    .where(and(eq(skippedMeals.testerId, testerId), eq(skippedMeals.date, date), eq(skippedMeals.slot, slot)));
+}
+
+export async function setDayFasting(testerId: string, date: string) {
+  const day = await getOrCreateDayStatus(testerId, date);
+  await db.update(dayStatus).set({ isFasting: true }).where(eq(dayStatus.id, day.id));
+}
+
+// "Fasting today" (one tap, Today): marks the day and skips every slot not
+// already logged or already skipped. Anything already logged still counts.
+export async function markFastingDay(testerId: string, date: string, allSlots: string[]) {
+  await setDayFasting(testerId, date);
+  const [todaysMeals, todaysSkips] = await Promise.all([
+    listMealsForDate(testerId, date),
+    listSkippedMealsForDate(testerId, date),
+  ]);
+  const loggedSlots = new Set(todaysMeals.map((m) => m.slot));
+  const skippedSlots = new Set(todaysSkips.map((s) => s.slot));
+  for (const slot of allSlots) {
+    if (!loggedSlots.has(slot) && !skippedSlots.has(slot)) {
+      await skipMeal(testerId, date, slot, "Fasting");
+    }
+  }
+}
+
+export async function updateTesterUsualSlots(testerId: string, usualSlots: string[]) {
+  const [row] = await db
+    .update(testers)
+    .set({ usualSlots })
+    .where(eq(testers.id, testerId))
+    .returning();
+  return row;
+}
+
+export async function listDayStatusRangeForTester(testerId: string, fromDate: string, toDate: string) {
+  return db
+    .select()
+    .from(dayStatus)
+    .where(and(eq(dayStatus.testerId, testerId), gte(dayStatus.date, fromDate), lte(dayStatus.date, toDate)));
 }
 
 export async function listPendingDataDeletionRequests() {

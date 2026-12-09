@@ -5,10 +5,12 @@ import {
   listAllRefills,
   listAllDinnerChecks,
   listAllDeposits,
+  listAllSkippedMeals,
+  listDayStatusRangeForTester,
 } from "@/lib/data";
 import { todayIST, dayOfTestFor, isBeforeStartFor, isFinishedFor, addDaysIST } from "@/lib/date";
 import { computeDinnerReferenceKcal } from "@/lib/dinner";
-import { SLOTS } from "@/lib/slots";
+import { SLOTS, usualSlotsOrDefault } from "@/lib/slots";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { Bar } from "@/components/ui/Bar";
@@ -29,6 +31,7 @@ const EXPORT_TABLES = [
   "events",
   "signups",
   "digest_log",
+  "skipped_meals",
 ];
 
 export default async function AdminResultsPage({
@@ -43,11 +46,12 @@ export default async function AdminResultsPage({
   const allTesters = await listTesters();
   const testers = includeAll ? allTesters : allTesters.filter((t) => t.includeInResults);
 
-  const [allMeals, allRefills, allDinnerChecks, allDeposits] = await Promise.all([
+  const [allMeals, allRefills, allDinnerChecks, allDeposits, allSkippedMeals] = await Promise.all([
     listAllMeals(),
     listAllRefills(),
     listAllDinnerChecks(),
     listAllDeposits(),
+    listAllSkippedMeals(),
   ]);
 
   const testerIds = new Set(testers.map((t) => t.id));
@@ -67,18 +71,31 @@ export default async function AdminResultsPage({
     else inProgress++;
   }
 
-  // Pass mark 1: photo entries (not described, not practice) on >=5 of 7
-  // days, per tester over their own window so far.
+  // Pass mark 1 (SPEC.md, Part D.2): days with at least one same-day photo
+  // entry, out of 7 — fasting days are excused and come out of the 7-day
+  // count entirely. A second figure (photoOrLateDays) also counts late
+  // entries, shown only for comparison — "on track" itself still means
+  // same-day logging.
   let onTrackCount = 0;
-  const perTesterPhotoDays = new Map<string, number>();
+  const perTesterPhotoDays = new Map<
+    string,
+    { onTime: number; withLate: number; denominator: number; fastingDaysCount: number }
+  >();
   for (const t of testers) {
     if (!t.startDate) continue;
     const mealsForTester = meals.filter((m) => m.testerId === t.id && m.date >= t.startDate! && !m.isPractice);
-    const photoDays = new Set(
+    const photoDaysOnTime = new Set(
+      mealsForTester.filter((m) => m.entryType === "photo" && !m.isLate).map((m) => m.date)
+    ).size;
+    const photoDaysWithLate = new Set(
       mealsForTester.filter((m) => m.entryType === "photo").map((m) => m.date)
     ).size;
-    perTesterPhotoDays.set(t.id, photoDays);
-    if (photoDays >= 5) onTrackCount++;
+    const dayStatusRows = await listDayStatusRangeForTester(t.id, t.startDate, today);
+    const fastingDaysCount = dayStatusRows.filter((d) => d.isFasting).length;
+    const elapsedDays = Math.min(dayOfTestFor(t.startDate, today) || 0, 7);
+    const denominator = Math.max(0, elapsedDays - fastingDaysCount);
+    perTesterPhotoDays.set(t.id, { onTime: photoDaysOnTime, withLate: photoDaysWithLate, denominator, fastingDaysCount });
+    if (denominator > 0 && photoDaysOnTime / denominator >= 5 / 7) onTrackCount++;
   }
   const passMark1Pct = testers.length > 0 ? Math.round((onTrackCount / testers.length) * 100) : 0;
 
@@ -103,23 +120,45 @@ export default async function AdminResultsPage({
       ? Math.round((insideInitialCount / checksOnRefilledMeals.length) * 100)
       : null;
 
-  // Pass mark 3: logging rate per slot, across every tester-day elapsed so
-  // far in each tester's own window.
+  // Pass mark 3 (SPEC.md, Part D.3): logging rate per slot, using only each
+  // tester's usual slots, across every tester-day elapsed so far in their
+  // own window. A skipped slot is excused from the denominator (skipped
+  // is not missed) rather than counted against the rate.
+  const skippedForIncluded = allSkippedMeals.filter((s) => testerIds.has(s.testerId));
   const slotLoggedDays = new Map<string, number>();
   const slotTotalDays = new Map<string, number>();
+  const slotSkipReasons = new Map<string, Map<string, number>>();
+  const lateBySlot = new Map<string, number>();
   for (const s of SLOTS) {
     slotLoggedDays.set(s.slug, 0);
     slotTotalDays.set(s.slug, 0);
+    slotSkipReasons.set(s.slug, new Map());
+    lateBySlot.set(s.slug, 0);
   }
   for (const t of testers) {
     if (!t.startDate) continue;
+    const usualSlugs = usualSlotsOrDefault(t.usualSlots);
     const elapsedDays = Math.min(dayOfTestFor(t.startDate, today) || 0, 7);
     for (let d = 1; d <= elapsedDays; d++) {
       const date = addDaysIST(t.startDate, d - 1);
       for (const s of SLOTS) {
+        if (!usualSlugs.includes(s.slug)) continue;
+        const skip = skippedForIncluded.find(
+          (sk) => sk.testerId === t.id && sk.date === date && sk.slot === s.slug
+        );
+        if (skip) {
+          const reasons = slotSkipReasons.get(s.slug)!;
+          reasons.set(skip.reason, (reasons.get(skip.reason) ?? 0) + 1);
+          continue; // excused, not counted in the denominator
+        }
         slotTotalDays.set(s.slug, (slotTotalDays.get(s.slug) ?? 0) + 1);
-        const logged = meals.some((m) => m.testerId === t.id && m.date === date && m.slot === s.slug);
-        if (logged) slotLoggedDays.set(s.slug, (slotLoggedDays.get(s.slug) ?? 0) + 1);
+        const slotMeals = meals.filter((m) => m.testerId === t.id && m.date === date && m.slot === s.slug);
+        if (slotMeals.length > 0) {
+          slotLoggedDays.set(s.slug, (slotLoggedDays.get(s.slug) ?? 0) + 1);
+          if (slotMeals.some((m) => m.isLate)) {
+            lateBySlot.set(s.slug, (lateBySlot.get(s.slug) ?? 0) + 1);
+          }
+        }
       }
     }
   }
@@ -128,6 +167,14 @@ export default async function AdminResultsPage({
     const loggedN = slotLoggedDays.get(s.slug) ?? 0;
     return { slot: s, rate: total > 0 ? loggedN / total : 0, flagged: total > 0 && loggedN / total < 0.4 };
   });
+
+  // Part D.5: late entries per tester and per slot, skip reasons, fasting days.
+  const lateByTester = testers
+    .map((t) => ({ t, count: meals.filter((m) => m.testerId === t.id && m.isLate).length }))
+    .filter((x) => x.count > 0);
+  const fastingDaysByTester = testers
+    .map((t) => ({ t, days: perTesterPhotoDays.get(t.id)?.fastingDaysCount ?? 0 }))
+    .filter((x) => x.days > 0);
 
   // Pass mark 4: deposits confirmed received (claimed shown separately).
   const depositsForIncluded = allDeposits.filter((d) => testerIds.has(d.deposit.testerId));
@@ -187,7 +234,17 @@ export default async function AdminResultsPage({
             Pass mark 1 — photo logging (target 60% of testers on ≥5 of 7 days)
           </h2>
           <p className="text-[34px] font-bold text-green">{passMark1Pct}%</p>
-          <p className="text-[14px] text-ink-2">{onTrackCount} of {testers.length} testers on track.</p>
+          <p className="text-[14px] text-ink-2">
+            {onTrackCount} of {testers.length} testers on track (same-day photo entries; fasting days excused).
+            Including late entries: {" "}
+            {
+              testers.filter((t) => {
+                const d = perTesterPhotoDays.get(t.id);
+                return d && d.denominator > 0 && d.withLate / d.denominator >= 5 / 7;
+              }).length
+            }{" "}
+            of {testers.length} (for comparison only).
+          </p>
         </Card>
 
         <Card>
@@ -206,19 +263,50 @@ export default async function AdminResultsPage({
 
         <Card>
           <h2 className="text-[17px] font-semibold mb-3">
-            Pass mark 3 — slot drop-off (flag under 40% logged)
+            Pass mark 3 — slot drop-off (flag under 40% logged, usual slots only, skipped excused)
           </h2>
           <div className="flex flex-col gap-3">
-            {slotRates.map(({ slot, rate, flagged }) => (
-              <div key={slot.slug}>
-                <div className="flex justify-between text-[14px] mb-1">
-                  <span className={flagged ? "text-alert font-semibold" : ""}>{slot.label}</span>
-                  <span className="text-ink-2">{Math.round(rate * 100)}%</span>
+            {slotRates.map(({ slot, rate, flagged }) => {
+              const reasons = slotSkipReasons.get(slot.slug);
+              const reasonsStr = reasons
+                ? Array.from(reasons.entries())
+                    .map(([reason, count]) => `${reason}: ${count}`)
+                    .join(", ")
+                : "";
+              return (
+                <div key={slot.slug}>
+                  <div className="flex justify-between text-[14px] mb-1">
+                    <span className={flagged ? "text-alert font-semibold" : ""}>{slot.label}</span>
+                    <span className="text-ink-2">{Math.round(rate * 100)}%</span>
+                  </div>
+                  <Bar fraction={rate} colorClassName={flagged ? "bg-alert" : "bg-green"} />
+                  {reasonsStr && <p className="text-[12px] text-ink-2 mt-1">Skipped — {reasonsStr}</p>}
                 </div>
-                <Bar fraction={rate} colorClassName={flagged ? "bg-alert" : "bg-green"} />
-              </div>
-            ))}
+              );
+            })}
           </div>
+        </Card>
+
+        <Card>
+          <h2 className="text-[17px] font-semibold mb-2">Late entries and fasting days</h2>
+          <ul className="text-[15px] text-ink-2 flex flex-col gap-1">
+            <li>
+              Late entries by slot:{" "}
+              {SLOTS.map((s) => `${s.label}: ${lateBySlot.get(s.slug) ?? 0}`).join(", ")}
+            </li>
+            <li>
+              Late entries by tester:{" "}
+              {lateByTester.length > 0
+                ? lateByTester.map((x) => `${x.t.firstName} (${x.t.code}): ${x.count}`).join("; ")
+                : "none"}
+            </li>
+            <li>
+              Fasting days:{" "}
+              {fastingDaysByTester.length > 0
+                ? fastingDaysByTester.map((x) => `${x.t.firstName} (${x.t.code}): ${x.days}`).join("; ")
+                : "none"}
+            </li>
+          </ul>
         </Card>
 
         <Card>

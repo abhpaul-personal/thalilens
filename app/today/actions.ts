@@ -15,10 +15,15 @@ import {
   createSurveyResponse,
   requestDataDeletion,
   updateSignupContactInfo,
+  updateTesterUsualSlots,
+  skipMeal,
+  unskipMeal,
+  markFastingDay,
 } from "@/lib/data";
-import { todayIST } from "@/lib/date";
+import { todayIST, isLoggingDateEditable } from "@/lib/date";
 import { computeCaloriesBurned } from "@/lib/met";
 import { computeDinnerReferenceKcal, type DinnerCounts } from "@/lib/dinner";
+import { isValidSlot, usualSlotsOrDefault, ALL_SLOT_SLUGS, SKIP_REASONS } from "@/lib/slots";
 
 const WATER_GLASS_ML = 250;
 
@@ -153,5 +158,44 @@ export async function saveMissingContactInfoAction(whatsappNumber: string, ageBa
     fields.ageBand = band;
   }
   await updateSignupContactInfo(tester.id, fields);
+  return { ok: true as const };
+}
+
+// --- Skip a meal / fasting day / usual meals ---
+
+export async function updateUsualSlotsAction(slots: string[]) {
+  const tester = await requireActiveTester();
+  const valid = slots.filter((s) => isValidSlot(s));
+  await updateTesterUsualSlots(tester.id, valid.length > 0 ? valid : ALL_SLOT_SLUGS);
+  await logEvent(tester.id, "usual_slots_updated", { slots: valid });
+  return { ok: true as const };
+}
+
+export async function skipMealAction(date: string, slot: string, reason: string) {
+  const tester = await requireActiveTester();
+  if (!isValidSlot(slot)) return { error: "Invalid slot." };
+  if (!isLoggingDateEditable(date)) return { error: "That day is closed." };
+  if (!(SKIP_REASONS as readonly string[]).includes(reason)) return { error: "Invalid reason." };
+  await skipMeal(tester.id, date, slot, reason);
+  await logEvent(tester.id, "meal_skipped", { date, slot, reason });
+  return { ok: true as const };
+}
+
+export async function unskipMealAction(date: string, slot: string) {
+  const tester = await requireActiveTester();
+  if (!isLoggingDateEditable(date)) return { error: "That day is closed." };
+  await unskipMeal(tester.id, date, slot);
+  await logEvent(tester.id, "meal_skip_undone", { date, slot });
+  return { ok: true as const };
+}
+
+// "Fasting today" only ever applies to the real current day, never a past
+// date reached through the late-logging window.
+export async function markFastingDayAction() {
+  const tester = await requireActiveTester();
+  const date = todayIST();
+  const usualSlots = usualSlotsOrDefault(tester.usualSlots);
+  await markFastingDay(tester.id, date, usualSlots);
+  await logEvent(tester.id, "fasting_day_marked", { date });
   return { ok: true as const };
 }

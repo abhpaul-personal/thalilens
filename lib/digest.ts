@@ -8,8 +8,9 @@ import {
   listEventsByNameOnDate,
   countSignupsOnDate,
   listAllDeposits,
+  listSkippedMealsForDate,
 } from "@/lib/data";
-import { SLOTS } from "@/lib/slots";
+import { SLOTS, usualSlotsOrDefault } from "@/lib/slots";
 import { addDaysIST, istDateRangeUtc, dayOfTestFor, isFinishedFor, testWindowStart } from "@/lib/date";
 import { TYPO_FLAG_MINUTES_PER_DAY } from "@/lib/met";
 
@@ -35,12 +36,16 @@ export async function buildDigest(date: string): Promise<DigestData> {
 
   const perTester = await Promise.all(
     testers.map(async (t) => {
-      const [meals, activities, yesterdayMeals, dayStatus] = await Promise.all([
+      const [meals, activities, yesterdayMeals, dayStatus, skippedToday] = await Promise.all([
         listMealsForDate(t.id, date),
         listActivitiesForDate(t.id, date),
         listMealsForDate(t.id, yesterday),
         getDayStatus(t.id, date),
+        listSkippedMealsForDate(t.id, date),
       ]);
+      const usualSlugs = usualSlotsOrDefault(t.usualSlots);
+      const allUsualSlotsSkipped =
+        usualSlugs.length > 0 && usualSlugs.every((slug) => skippedToday.some((s) => s.slot === slug));
       const refillCounts = await Promise.all(meals.map((m) => listRefillsForMeal(m.id)));
       const refillsCount = refillCounts.reduce((sum, r) => sum + r.length, 0);
       const correctionsCount = meals.filter((m) => m.corrected).length;
@@ -70,6 +75,8 @@ export async function buildDigest(date: string): Promise<DigestData> {
         onTrack: photoDays >= 5,
         photoDays,
         describedDays,
+        isFasting: Boolean(dayStatus?.isFasting),
+        allUsualSlotsSkipped,
       };
     })
   );
@@ -86,8 +93,15 @@ export async function buildDigest(date: string): Promise<DigestData> {
     slotCounts[0]
   );
 
-  const nudgeToday = perTester.filter((p) => p.quietToday && p.day > 0);
-  const nudgeTwoDays = perTester.filter((p) => p.quietTwoDays && p.day > 0);
+  // Part D.4 (SPEC.md): never nudge a tester who marked the day as fasting
+  // or skipped every one of their usual slots — "quiet" there is expected,
+  // not a drop-off.
+  const nudgeToday = perTester.filter(
+    (p) => p.quietToday && p.day > 0 && !p.isFasting && !p.allUsualSlotsSkipped
+  );
+  const nudgeTwoDays = perTester.filter(
+    (p) => p.quietTwoDays && p.day > 0 && !p.isFasting && !p.allUsualSlotsSkipped
+  );
 
   const typoFlags = perTester.filter((p) => p.totalActivityMinutes > TYPO_FLAG_MINUTES_PER_DAY);
   const failedEvents = await listEventsByNameOnDate("estimate_failed", istDateRangeUtc(date));

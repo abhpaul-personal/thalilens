@@ -13,7 +13,10 @@ export type ReportMealInput = {
   proteinHigh: number;
   fibreLow: number;
   fibreHigh: number;
+  isLate?: boolean;
 };
+
+export type ReportSkippedMealInput = { slot: string; reason: string };
 
 export type DailyReport = {
   date: string;
@@ -24,7 +27,9 @@ export type DailyReport = {
   protein: { value: number; target: number };
   fibre: { value: number; target: number };
   water: { value: number; target: number };
-  mealsBySlot: { slug: string; label: string; count: number; entryTypes: string[] }[];
+  mealsBySlot: { slug: string; label: string; count: number; entryTypes: string[]; isLate: boolean }[];
+  skippedMeals: { slug: string; label: string; reason: string }[];
+  isFasting: boolean;
   tips: string[];
 };
 
@@ -39,6 +44,8 @@ function mid(low: number, high: number): number {
 export function computeDailyReport(input: {
   date: string;
   meals: ReportMealInput[];
+  skippedMeals?: ReportSkippedMealInput[];
+  isFasting?: boolean;
   burnedKcal: number;
   waterMl: number;
   targets: ReportTargets;
@@ -46,6 +53,8 @@ export function computeDailyReport(input: {
   hasActivityYesterday: boolean;
 }): DailyReport {
   const { meals, targets } = input;
+  const skippedMeals = input.skippedMeals ?? [];
+  const isFasting = input.isFasting ?? false;
 
   const eatenKcalBest = round50(meals.reduce((sum, m) => sum + m.kcalBest, 0));
   const eatenKcalRange: [number, number] = [
@@ -62,22 +71,47 @@ export function computeDailyReport(input: {
       label: slot.label,
       count: slotMeals.length,
       entryTypes: slotMeals.map((m) => m.entryType),
+      isLate: slotMeals.some((m) => m.isLate),
     };
   });
 
-  const tips: string[] = [];
-  const proteinPct = targets.protein_g > 0 ? proteinValue / targets.protein_g : 1;
-  const fibrePct = targets.fibre_g > 0 ? fibreValue / targets.fibre_g : 1;
+  const skippedMealsOut = skippedMeals.map((s) => ({
+    slug: s.slot,
+    label: SLOTS.find((slot) => slot.slug === s.slot)?.label ?? s.slot,
+    reason: s.reason,
+  }));
+  const anyAteCantRecall = skippedMeals.some((s) => s.reason === "Ate but can't recall");
+
   const waterPct = targets.water_ml > 0 ? input.waterMl / targets.water_ml : 1;
-  const overCalories = eatenKcalBest > targets.calories * 1.15;
 
-  if (proteinPct < 0.8) tips.push(tipsConfig.low_protein);
-  if (fibrePct < 0.7) tips.push(tipsConfig.low_fibre);
-  if (waterPct < 0.75) tips.push(tipsConfig.low_water);
-  if (!input.hasActivityToday && !input.hasActivityYesterday) tips.push(tipsConfig.no_activity_2_days);
-  if (overCalories) tips.push(tipsConfig.over_calories);
+  let tips: string[];
+  if (isFasting) {
+    // Fasting day (SPEC.md): no calorie/protein/fibre tips at all, and never
+    // anything suggesting eating more — just a gentle water line (if low)
+    // and the fixed "Fasting day noted" line.
+    tips = [];
+    if (waterPct < 0.75) tips.push(tipsConfig.low_water);
+    tips.push("Fasting day noted.");
+  } else {
+    tips = [];
+    const proteinPct = targets.protein_g > 0 ? proteinValue / targets.protein_g : 1;
+    const fibrePct = targets.fibre_g > 0 ? fibreValue / targets.fibre_g : 1;
+    const overCalories = eatenKcalBest > targets.calories * 1.15;
 
-  const finalTips = tips.length > 0 ? tips.slice(0, 3) : [tipsConfig.all_targets_met];
+    if (proteinPct < 0.8) tips.push(tipsConfig.low_protein);
+    if (fibrePct < 0.7) tips.push(tipsConfig.low_fibre);
+    if (waterPct < 0.75) tips.push(tipsConfig.low_water);
+    if (!input.hasActivityToday && !input.hasActivityYesterday) tips.push(tipsConfig.no_activity_2_days);
+    if (overCalories) tips.push(tipsConfig.over_calories);
+
+    if (tips.length === 0) tips.push(tipsConfig.all_targets_met);
+    tips = tips.slice(0, 3);
+  }
+  if (anyAteCantRecall) {
+    tips.push("You marked a meal “Ate but can't recall” — today's totals may be a little low.");
+  }
+
+  const finalTips = tips;
 
   return {
     date: input.date,
@@ -89,6 +123,8 @@ export function computeDailyReport(input: {
     fibre: { value: Math.round(fibreValue), target: targets.fibre_g },
     water: { value: input.waterMl, target: targets.water_ml },
     mealsBySlot,
+    skippedMeals: skippedMealsOut,
+    isFasting,
     tips: finalTips,
   };
 }
@@ -111,8 +147,11 @@ export function reportToPlainText(tester: { firstName: string }, report: DailyRe
     "",
     "Meals logged today:",
     ...report.mealsBySlot.map((s) =>
-      s.count > 0 ? `  ${s.label}: ${s.count} logged` : `  ${s.label}: not logged`
+      s.count > 0 ? `  ${s.label}: ${s.count} logged${s.isLate ? " (late)" : ""}` : `  ${s.label}: not logged`
     ),
+    ...(report.skippedMeals.length > 0
+      ? ["", "Skipped:", ...report.skippedMeals.map((s) => `  ${s.label}: ${s.reason}`)]
+      : []),
     "",
     "For tomorrow:",
     ...report.tips.map((t) => `  - ${t}`),

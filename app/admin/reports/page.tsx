@@ -4,6 +4,7 @@ import {
   listMealsForDate,
   listActivitiesForDate,
   getDayStatus,
+  listSkippedMealsForDate,
 } from "@/lib/data";
 import { todayIST, addDaysIST } from "@/lib/date";
 import { computeTargets } from "@/lib/targets";
@@ -30,15 +31,18 @@ export default async function AdminReportsPage({
       const targets =
         (t.targets as { calories: number; protein_g: number; fibre_g: number; water_ml: number } | null) ??
         computeTargets(t.sex, t.goal);
-      const [meals, activities, yesterdayActivities, dayStatus] = await Promise.all([
+      const [meals, activities, yesterdayActivities, dayStatus, skippedMeals] = await Promise.all([
         listMealsForDate(t.id, date),
         listActivitiesForDate(t.id, date),
         listActivitiesForDate(t.id, addDaysIST(date, -1)),
         getDayStatus(t.id, date),
+        listSkippedMealsForDate(t.id, date),
       ]);
       const report = computeDailyReport({
         date,
         meals,
+        skippedMeals,
+        isFasting: Boolean(dayStatus?.isFasting),
         burnedKcal: activities.reduce((sum, a) => sum + a.kcalBurned, 0),
         waterMl: dayStatus?.waterMl ?? 0,
         targets,

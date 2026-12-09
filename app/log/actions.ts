@@ -18,6 +18,7 @@ import { isValidSlot } from "@/lib/slots";
 import { applyRefill, applyRefillLegacy } from "@/lib/ai/estimate";
 import type { MealEstimate, LegacyMealEstimate } from "@/lib/ai/estimate";
 import type { ResolvedItem } from "@/lib/nutrition";
+import { todayIST, isLoggingDateEditable, hoursLateSinceReportTime } from "@/lib/date";
 
 const REFILL_WINDOW_MINUTES = 60;
 
@@ -41,6 +42,10 @@ export async function logMealAction(params: {
   isPractice: boolean;
 }) {
   const tester = await requireActiveTester();
+  if (!isLoggingDateEditable(params.date)) {
+    throw new Error("That day is closed for new entries.");
+  }
+  const isLate = params.date !== todayIST();
   const meal = await createMeal({
     testerId: tester.id,
     date: params.date,
@@ -52,12 +57,15 @@ export async function logMealAction(params: {
     answer: params.answer ?? null,
     pickedOption: params.pickedOption ?? null,
     isPractice: params.isPractice,
+    isLate,
+    hoursLate: isLate ? hoursLateSinceReportTime(params.date) : null,
   });
   await logEvent(tester.id, "meal_logged", {
     slot: params.slot,
     entryType: params.entryType,
     confidence: params.estimate.confidence,
     isPractice: params.isPractice,
+    isLate,
   });
   return { id: meal.id };
 }
@@ -76,6 +84,9 @@ async function requireOwnedMeal(mealId: string) {
   const tester = await requireActiveTester();
   const meal = await getMealById(mealId);
   if (!meal || meal.testerId !== tester.id) notFound();
+  if (!isLoggingDateEditable(meal.date)) {
+    throw new Error("That day is closed for changes.");
+  }
   return { tester, meal };
 }
 

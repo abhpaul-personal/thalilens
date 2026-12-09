@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.15, 8 December 2026 (accuracy fix: calories and macros are now calculated by the app from `config/foods.json`, not guessed by the model — see section 6b; setup no longer asks for age band twice; admin can edit sign-up and tester details). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.16, 9 December 2026 (late logging, skipping meals, fasting days, and "my usual meals" — see T3, T7, section 6, A2 and A8; `/join` optional fields and an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -149,16 +149,25 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Weight in kg, optional, with the hint `Helps estimate activity calories. You can skip this.`
 - Goal: Eat better, Lose a little, Build strength.
 - Focus areas, multi-select: More protein, Less sugar, Less salt, More fibre. Small note: `Focus areas guide your tips. ThaliLens does not diagnose or treat any condition.`
+- My usual meals, multi-select chips (Breakfast, Lunch, Evening snack, Dinner, Drinks), default all five selected: `Which meals do you normally have? The rest are hidden from Today by default.`
 - Next screen shows daily targets (calories, protein, fibre, water) from `config/targets.json` with the line `Based on ICMR-NIN guidance for Indians. Your targets can be changed by the ThaliLens team.` Button `Start logging`.
 
 ### T3 Today home
 - Header: date, `Alpha` badge, day counter `Day 3 of 7`.
-- Five meal slot cards: Breakfast, Lunch, Evening snack, Dinner, Drinks. Each shows logged (with calorie range) or a `+ Snap` button. More than one entry per slot is allowed.
+- A `Today` / `Yesterday` switch at the top, only shown while the late-logging window is open (see "Late logging" below). Yesterday shows yesterday's slots with the same Snap, Describe and Skip actions; a `Fasting today` button only shows for today.
+- Meal slot cards for the tester's own usual meals (default all five: Breakfast, Lunch, Evening snack, Dinner, Drinks — see "My usual meals" below); slots outside them are hidden with a small `Show all meals` link. Each shows logged (with calorie range, `late` if logged in the next day's window), `Skipped` with its reason and an `Undo`, or `+ Snap` and `Skip` side by side. More than one entry per slot is allowed.
+- `Fasting today`: a one-tap button at the top. Marks the day as fasting and skips every one of the tester's usual slots not yet logged; anything already logged still counts. Once set, shows `Fasting day noted` instead of the button.
 - Water card with a glass counter and a bar against target.
 - Activity card with today's entries.
 - Report card: before 21:30 shows `Your report is ready at 9:30 PM`, plus a `Finish my day` button that unlocks it early. After 21:30 shows `See today's report`.
 - Set-day cards appear at the top on their dates (section 4, T8).
 - Before the tester's own `start_date`: a banner `Your 7 days start on <date>. You can try a photo now to get used to it.` Entries before a tester's own start date are marked as practice and excluded from results.
+
+**Late logging.** A tester can add, edit, skip or delete entries for the previous day until the next day's `REPORT_TIME` (21:30 IST) — after that the previous day is closed, and no day older than yesterday can ever be touched. Every entry made for yesterday through this window is stored with `is_late = true` and `hours_late` (hours past that day's own 21:30). Photos for a late entry may come from the gallery, same as any entry. Yesterday's report updates immediately and shows `Updated with a late entry`.
+
+**Skip a meal.** Each meal slot card has a `Skip` action next to Snap, with one-tap optional reasons: `Didn't eat`, `Fasting`, `I usually don't have this meal`, `Ate but can't recall`. A skipped slot shows as `Skipped` on Today, never as missing, and can be undone. Logging a meal for an already-skipped slot clears the skip automatically.
+
+**My usual meals.** Set in T2 setup and editable in T9 About: which of the five slots the tester normally has (default all five, so most testers never need to change anything). Slots outside a tester's usual meals are hidden from Today by default and never count as missed anywhere (Today, reports, board, digest, results).
 
 ### T4 Snap and estimate
 - Choose slot (preselected from the card tapped), then open the camera with a file input (`accept="image/*" capture="environment"`), also allowing a pick from the gallery (a separate control with no `capture` attribute, so mobile browsers offer the photo library rather than forcing the camera).
@@ -192,12 +201,14 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 ### T7 Daily report
 - Available after 21:30 IST or after `Finish my day`. Computed by rules, no model call needed. A tester may view their own earlier report days back to their own `start_date` via `?date=`, never a future date and never another tester's.
+- At 21:30, if today's dinner is neither logged nor skipped, the report leads with `Dinner not logged yet. Add it or mark it skipped?` (both actions offered) instead of the summary below.
 - Lines:
   - `Eaten: about X kcal` (sum of best estimates, rounded to 50), with the range below.
   - `Right for you: about Y kcal`.
   - `Burned in activity: about Z kcal`, shown beside the target, never added to it.
   - Protein, fibre and water against targets.
-  - Meals logged today by slot.
+  - Meals logged today by slot, marked `late` where `is_late`.
+  - Skipped meals, each with its reason.
 - `For tomorrow`: two or three tips from `config/tips.json` rules, for example:
   - Protein below 80% of target: suggest adding a katori of dal, curd, paneer or an egg to one meal.
   - Fibre below 70%: suggest a fruit and a katori of salad or sabzi.
@@ -205,6 +216,8 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   - No activity for 2 days: suggest a 20-minute walk after a meal.
   - Calories above target by more than 15%: suggest one roti or one serving less at the biggest meal, and adding salad.
   - All targets met: a short well-done line.
+  - A meal marked `Ate but can't recall`: adds a note that the day's totals may be a little low.
+  - **Fasting day:** no calorie, protein or fibre tips at all, and never anything suggesting eating more — only a gentle water line (if low) and `Fasting day noted`.
   - Never suggest extra exercise to make up for food, never suggest skipping meals, and never go below the safe floor in `config/targets.json`.
 - Footer: `Estimates for general wellness, not medical advice. Check with a doctor before making medical decisions.` plus the alpha and beta line.
 - A `Share` button that copies a plain-text version (for testers who want to send it to family).
@@ -225,7 +238,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   5. What should we change first? (text)
 
 ### T9 About
-- What ThaliLens Alpha is, the alpha and beta line, how estimates work (ICMR-NIN targets, Indian Food Composition Tables, confidence), a contact line to message Abhijit on WhatsApp, and `Delete my data` which sends a request to the admin.
+- What ThaliLens Alpha is, the alpha and beta line, how estimates work (ICMR-NIN targets, Indian Food Composition Tables, confidence), a "My usual meals" card (same chips as T2 setup, editable any time), a contact line to message Abhijit on WhatsApp, and `Delete my data` which sends a request to the admin.
 - "Sends a request to the admin" is a note on the tester's own events, surfaced as a "Data deletion requests" card on A1 — not a new table, since an event (already tester-scoped and in the delete batch) is enough to record a request and its handling.
 
 ## 5. Admin screens
@@ -236,12 +249,15 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   - **Pause / Resume:** pausing keeps all the tester's data but their link shows `Your ThaliLens test is paused. Message Abhijit on WhatsApp if this is a mistake.` instead of the app. Resume undoes it immediately.
   - **Delete:** permanently removes the tester and all their data in every table (consents, meals, refills, water, activities, day status, dinner checks, deposits, survey answers, events) in one database transaction, so nothing is left half-removed. Before deleting, shows exactly what will be removed and requires typing the tester's code (for example T07) to confirm. After deleting, the tester's link stops working and they disappear from the board and results.
   - Pause and Delete are visually separate from Copy link and Reset link, and Delete is in `--alert` red (#B8452B) so it can't be tapped by mistake.
-- **A2 Board:** grid of testers by calendar date by slot, showing each tester's own day number for that date; a slot not yet logged on today's date reads "not yet", only a past date reads "missed", and a date before a tester's own `start_date` reads practice or blank; water and activity sent or not; report viewed or not. Filter by date.
+- **A2 Board:** grid of testers by calendar date by slot, showing each tester's own day number for that date and four states per slot — `Logged`, `Logged late`, `Skipped` (with its reason), `Missed` — plus `not yet` for today and practice/blank before `start_date`. A slot outside the tester's own usual meals shows blank, never missed. A `Fasting` marker shows next to a tester's name on a day they marked fasting. Water and activity sent or not; report viewed or not. Filter by date.
 - **A3 Tester detail:** all meals with items, ranges, confidence, the question asked and answer, refills, corrections, a Delete and a Move-to-another-slot action per meal (same effect as T5's, for fixing duplicates or a WhatsApp-fallback meal logged in the wrong slot). Meals logged with the table method (section 6b) show a per-item breakdown (item, grams, kcal, flagged `unverified` where it applies) next to the spot-check box. `Log for this tester` lets the admin add a meal (upload photo, note), refills, water and activity on the tester's behalf; such entries are marked `logged by admin`.
   - **Interim (B3, replaced by this once built):** a minimal read-only page at `/admin/debug/[testerCode]/[date]` showing that day's meals (with both `initial_estimate` and the current, possibly-refilled values), refills, `water_ml`, activities, and the `water_not_sent`/`activity_not_sent` flags.
 - **A4 Dinner checks:** for each check, the tester's true counts beside the estimate, and an `inside range` yes or no that the admin confirms.
 - **A5 Deposits:** offered, claimed paid, confirmed received, refund requested, refunded on. "Confirmed received" is the admin's own attestation after checking their own UPI app for a matching ₹99 credit (the app has no payment gateway, so there's no automatic verification) — an optional free-text field lets them note what they matched it against (a UTR, a payer name) for their own record.
 - **A6 Results:** the four pass marks computed per tester over that tester's own 7 days (not one shared calendar week), with live values (pass mark 1 counts photo entries only, per section 1), slot drop-off chart by day, correction rate, refill usage, deposit rate, a separate line for described-entry days per tester, and CSV export of every table. Shows which testers have finished their 7 days, are still in progress, or haven't started yet. Respects each tester's "include in results" toggle (A1); a link switches between the default (demo/T0x excluded) and every tester.
+  - **Pass mark 1 (logging habit):** days with at least one same-day photo entry, out of 7 — a day the tester marked fasting is excused and comes out of the 7-day count entirely. A second figure, including late entries, is shown only for comparison.
+  - **Pass mark 3 (meal drop-off):** uses only each tester's own usual meal slots; a skipped slot is excused from the rate, not counted as missed. Shows the skip-reason breakdown per slot.
+  - Also shown: late entries per tester and per slot, and fasting days per tester.
 - **A7 Tester reports:** pick a date, see every tester's daily report exactly as the tester saw it (same component, same tips, same wording), with a marker if the tester has not opened it yet. Lets the founder check tips and numbers before testers notice problems.
 - **A8 Nightly digest email:** one email to `DIGEST_TO` every night from `TEST_WINDOW_START` (11 December) through one day past `TEST_WINDOW_END` (so through 1 January), covering every tester's own day-8 survey nudge however late they joined.
   - **Trigger:** a Vercel Cron job calling `/api/cron/digest` with `CRON_SECRET`, checked only via the `Authorization: Bearer` header, never a query parameter. Schedule `0 16 * * *` (UTC), which is 21:30 IST; on the Vercel Hobby plan the job can run any time within that hour, so it arrives between 21:30 and 22:30 IST. The endpoint must not send twice for the same date (store sent dates in `digest_log`), and exits without sending outside the window above.
@@ -249,28 +265,31 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   - **Subject:** `ThaliLens Alpha, <date>: X of Y testers logged today` — there's no single "day N of 7" any more since every tester has their own window; each per-tester line below shows that tester's own day number instead.
   - **Content, in this order:**
     1. Test so far: testers active today, testers on track for 5 of 7 days (photo entries only, per section 1), today's weakest meal slot, deposits so far (from 16 December), new sign-ups today, and a separate line for described-entry days per tester.
-    2. Nudge list: testers with nothing logged today, and testers quiet for two days in a row, with their first name and code.
+    2. Nudge list: testers with nothing logged today, and testers quiet for two days in a row, with their first name and code — never a tester who marked the day fasting or skipped every one of their usual slots.
     3. One line per tester, with their own day number: meals logged by slot (B, L, S, D, Dr), refills used, water and activity sent or not, corrections, report opened or not. A tester past their own day 7 drops out of this list entirely.
     4. Problems: estimates that failed or timed out, and entries flagged as likely typos.
     5. Link to A7 for the day's reports and to A2 for the board.
   - **Admin preview:** a `Send test digest now` button in the admin area for any chosen date, sending to `DIGEST_TO` only.
-- **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, WhatsApp number (shown as a tap-to-chat link to `https://wa.me/91<number>`, or flagged if missing), city, age band (flagged if missing), phone, home food, 7-day availability, source (how they heard, plus who shared it with them if given), a status (`new`, `contacted`, `added`, `declined`), a Link action (re-shows the tester's already-created link, for whenever the admin needs to resend it), an Edit details action (see below), and the same Pause/Delete as A1. Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
+- **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, WhatsApp number (shown as a tap-to-chat link to `https://wa.me/91<number>`, or flagged if missing), city (optional), age band (flagged if missing), phone, home food (optional), 7-day availability (optional), source (how they heard, who shared it with them if given, and the `?src=` tag if any), a status (`new`, `contacted`, `added`, `declined`), a Link action (re-shows the tester's already-created link, for whenever the admin needs to resend it), an Edit details action (see below), and the same Pause/Delete as A1. City, home food and availability are optional at `/join`; WhatsApp number, age band, phone type and consent stay required. Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
+  - **`/join` funnel counter:** an anonymous header above the table showing page views, form started (first field touched) and submitted, for a chosen day, plus the same three counts broken down by `?src=` tag. No personal data and no new cookies — just the existing `events` table (already tester-less-capable and in the delete batch by construction, since `tester_id` is nullable there).
+  - **`?src=`:** an optional query parameter on `/join` — letters, numbers and dashes, max 20 characters; anything else is dropped. Stored on the signup and tagged on that tester's three funnel events.
 - **Edit details (A9 and A3):** opens a small form with every sign-up/tester field — first name, WhatsApp number, city, age band, phone, home food, availability, how they heard, who shared it, start date — using the same option sets and WhatsApp validation as `/join`, but nothing is required: an admin can save with only the fields they actually know filled in. Saving writes to the same `testers` and `signups` rows that `/join` and the Today missing-info card use (so once WhatsApp number and age band are both filled in this way, that card stops showing for that tester), stamps `signups.admin_edited_at`, and shows "Edited by admin on [date]" under the row so tester-entered details can be told apart from admin-entered ones. A tester created directly in A1 has no sign-up row yet — the first admin edit creates one.
 
 ## 6. Data model (minimum)
 
-- `testers` (id, code, first_name, token, age_band, sex, weight_kg, goal, focus_areas, targets json, status, start_date — this tester's own day 1, include_in_results bool, created_at) — `age_band` here is the single source of truth (section 6b's T2 note); `signups` no longer has its own copy.
+- `testers` (id, code, first_name, token, age_band, sex, weight_kg, goal, focus_areas, targets json, status, start_date — this tester's own day 1, include_in_results bool, usual_slots json nullable — this tester's own meal slots, null means all five, created_at) — `age_band` here is the single source of truth (section 6b's T2 note); `signups` no longer has its own copy.
 - `consents` (tester_id, text_version, agreed_at)
-- `meals` (id, tester_id, date, slot, entry_type photo or described, initial_estimate json — the estimate as first logged, never overwritten, items json, kcal_low, kcal_high, kcal_best, protein, carbs, fibre ranges, confidence, confidence_reasons, question, answer, picked_option, corrected bool, logged_by, is_practice, opened_at, closed_at, estimate_method — `"model"` (legacy, the whole meal guessed by the model) or `"table"` (calculated from `config/foods.json`, section 6b), breakdown json nullable — the per-item food_id/grams/kcal detail behind a `"table"` estimate, null for `"model"` meals)
+- `meals` (id, tester_id, date, slot, entry_type photo or described, initial_estimate json — the estimate as first logged, never overwritten, items json, kcal_low, kcal_high, kcal_best, protein, carbs, fibre ranges, confidence, confidence_reasons, question, answer, picked_option, corrected bool, logged_by, is_practice, is_late bool — logged for a previous day through the late-logging window, hours_late nullable — hours past that day's own `REPORT_TIME`, only set when `is_late`, opened_at, closed_at, estimate_method — `"model"` (legacy, the whole meal guessed by the model) or `"table"` (calculated from `config/foods.json`, section 6b), breakdown json nullable — the per-item food_id/grams/kcal detail behind a `"table"` estimate, null for `"model"` meals)
 - `refills` (tester_id, meal_id, text, kcal_low/high/best before and after, is_late, created_at)
 - `activities` (tester_id, date, type, minutes, intensity, steps, kcal_burned, is_rough)
-- `day_status` (tester_id, date, finished_early bool, report_viewed_at, water_not_sent, activity_not_sent, water_ml — a running total for the day, not a separate log table)
+- `day_status` (tester_id, date, finished_early bool, report_viewed_at, water_not_sent, activity_not_sent, water_ml — a running total for the day, not a separate log table, is_fasting bool — set by the one-tap "Fasting today")
 - `dinner_checks` (tester_id, date, meal_id nullable — see T8, counts json, text, inside_range nullable until the admin confirms in A4)
 - `deposits` (tester_id, offered_at, status, claimed_at, declined_at, confirmed_at, refund_requested_at, refunded_at, reference nullable — the admin's own note on what they matched in their UPI app) — one row per tester, created the first time the founding-offer card renders
 - `survey_responses` (tester_id, answers json, submitted_at)
-- `signups` (tester_id, first_name, whatsapp_number, city, phone_type, home_food, availability, how_heard, referred_by, contact_consent, admin_edited_at, status, created_at) — one row per `/join` submission, for A9. All the new fields are nullable in the database (pre-existing rows like `J01` predate them) but required at `/join` itself except `how_heard` and `referred_by`. `admin_edited_at` is set whenever the Edit details form (A9/A3) is saved. No `age_band` column here — see `testers.age_band` above.
+- `signups` (tester_id, first_name, whatsapp_number, city, phone_type, home_food, availability, how_heard, referred_by, src nullable — the validated `?src=` tag, if any, contact_consent, admin_edited_at, status, created_at) — one row per `/join` submission, for A9. All the new fields are nullable in the database (pre-existing rows like `J01` predate them); at `/join` itself, WhatsApp number, age band, phone type and consent are required, while city, home food and availability are optional. `admin_edited_at` is set whenever the Edit details form (A9/A3) is saved. No `age_band` column here — see `testers.age_band` above.
+- `skipped_meals` (id, tester_id, date, slot, reason, created_at; unique on tester_id/date/slot) — one row per skipped slot per day; logging a meal for the same slot deletes it.
 - `spot_checks` (tester_id, meal_id, reference_kcal, source, created_at) — an admin-entered known calorie figure, checked against both the current and the initial estimate
-- `events` (tester_id, name, props json, at) for screen views and taps
+- `events` (tester_id nullable, name, props json, at) for screen views and taps; `tester_id` is nullable so pre-sign-up events (the `/join` funnel counter) can be recorded with no tester yet to attach them to.
 - `digest_log` (date, sent_at, status) — not tester-scoped, so not part of the tester delete batch
 
 ## 6b. Estimation method
@@ -385,7 +404,25 @@ The stored/displayed shape, after the app calculates calories and macros from `c
 - 2 rotis plus 1 katori dal plus 1 katori rice plus 1 tsp ghee comes out within the values implied by `config/foods.json` for those items and grams.
 - Answering a peanut-butter portion question with "Thick" raises the meal's total, with no second model call.
 - A tester whose sign-up already has an age band is never asked for it again in T2; one answered there also stops the Today missing-info card from asking.
+- Logging yesterday's dinner this morning works and shows `is_late`/`hours_late` correctly; the window closes at 21:30 and a stale link to yesterday then falls back to today.
+- Skipping a slot with each of the four reasons shows `Skipped` on Today (never missing) and can be undone; logging a meal afterwards clears the skip.
+- `Fasting today` skips every not-yet-logged usual slot, shows `Fasting day noted`, and suppresses calorie/protein/fibre tips (water and the fasting line only) on that day's report.
+- Setting usual meals to Lunch and Dinner only hides the other three slots on Today (with `Show all meals` still reachable) and they never count as missed on the board, digest or results.
+- At 21:30 with dinner neither logged nor skipped, the report leads with the prompt before the summary.
+- The board and digest show the four slot states correctly, and the digest's nudge list skips a fasting or all-skipped tester.
+- `/join?src=test` records a page view with that `src`, a signup with `signups.src = "test"`, and the funnel counter (overall and per-src) in A9 matches.
 
-## 12. Out of scope for the alpha
+## 12. Reminders (beta and real app, not in the alpha)
+
+The alpha has no reminder system of its own — it relies on the 21:30 report prompt (T7, Part C) and on Abhijit's own manual WhatsApp broadcasts to nudge testers. The real app and the beta should add:
+
+- In-app push notifications on iPhone and Android, plus WhatsApp notifications through the WhatsApp Business Platform, with explicit opt-in for each channel.
+- A dinner reminder if dinner isn't logged or skipped by a time the user picks (default 21:00).
+- An optional morning nudge.
+- Quiet days and fasting days are respected — no reminder fires on either.
+- Users choose the channel(s) and times, and can switch either off at any time.
+- Opt-in consent for each channel is recorded, for DPDP compliance.
+
+## 13. Out of scope for the alpha
 
 Native apps, push notifications, payments inside the app, WhatsApp integration, kids mode, Hindi interface, trends beyond today, barcode scanning, wearable sync.

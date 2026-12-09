@@ -1,22 +1,30 @@
 import Link from "next/link";
-import { listTesters, listMealsForDate, getDayStatus } from "@/lib/data";
+import { listTesters, listMealsForDate, getDayStatus, listSkippedMealsForDate } from "@/lib/data";
 import { todayIST, dayOfTestFor } from "@/lib/date";
-import { SLOTS } from "@/lib/slots";
+import { SLOTS, usualSlotsOrDefault } from "@/lib/slots";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { TestDigestButton } from "@/components/admin/TestDigestButton";
 
 export const dynamic = "force-dynamic";
 
+// Four states per slot (SPEC.md): logged, logged late, skipped (with
+// reason), missed. A slot outside the tester's usual meals is its own
+// "not-usual" state so it never reads as missed.
 function slotState(
-  slotMeals: { isPractice: boolean }[],
+  slotMeals: { isPractice: boolean; isLate: boolean }[],
+  skippedReason: string | null,
+  isUsual: boolean,
   date: string,
   today: string,
   startDate: string | null
-): "logged" | "practice" | "not-yet" | "missed" | "n/a" {
+): "logged" | "logged-late" | "practice" | "skipped" | "not-yet" | "missed" | "n/a" | "not-usual" {
+  if (!isUsual) return "not-usual";
   if (slotMeals.length > 0) {
-    return slotMeals.some((m) => m.isPractice) ? "practice" : "logged";
+    if (slotMeals.some((m) => m.isPractice)) return "practice";
+    return slotMeals.some((m) => m.isLate) ? "logged-late" : "logged";
   }
+  if (skippedReason) return "skipped";
   if (date === today) return "not-yet";
   if (!startDate || date < startDate) return "n/a";
   return "missed";
@@ -24,18 +32,24 @@ function slotState(
 
 const STATE_LABEL: Record<string, string> = {
   logged: "Logged",
+  "logged-late": "Logged late",
   practice: "Practice",
+  skipped: "Skipped",
   "not-yet": "Not yet",
   missed: "Missed",
   "n/a": "—",
+  "not-usual": "—",
 };
 
 const STATE_CLASS: Record<string, string> = {
   logged: "text-green font-semibold",
+  "logged-late": "text-amber font-semibold",
   practice: "text-amber font-semibold",
+  skipped: "text-ink-2 font-semibold",
   "not-yet": "text-ink-2",
   missed: "text-alert font-semibold",
   "n/a": "text-ink-2",
+  "not-usual": "text-ink-2",
 };
 
 export default async function BoardPage({
@@ -52,7 +66,8 @@ export default async function BoardPage({
     testers.map(async (t) => {
       const meals = await listMealsForDate(t.id, date);
       const dayStatus = await getDayStatus(t.id, date);
-      return { tester: t, meals, dayStatus };
+      const skipped = await listSkippedMealsForDate(t.id, date);
+      return { tester: t, meals, dayStatus, skipped };
     })
   );
 
@@ -110,7 +125,9 @@ export default async function BoardPage({
               </tr>
             </thead>
             <tbody>
-              {rows.map(({ tester, meals, dayStatus }) => (
+              {rows.map(({ tester, meals, dayStatus, skipped }) => {
+                const usualSlugs = usualSlotsOrDefault(tester.usualSlots);
+                return (
                 <tr key={tester.id} className="border-b border-line last:border-0">
                   <td className="px-3 py-3 font-semibold">
                     <Link
@@ -119,6 +136,9 @@ export default async function BoardPage({
                     >
                       {tester.code} — {tester.firstName}
                     </Link>
+                    {dayStatus?.isFasting && (
+                      <span className="ml-1 text-[11px] text-amber font-semibold">Fasting</span>
+                    )}
                   </td>
                   <td className="px-3 py-3 text-ink-2">
                     {dayOfTestFor(tester.startDate, date) > 0
@@ -127,7 +147,9 @@ export default async function BoardPage({
                   </td>
                   {SLOTS.map((s) => {
                     const slotMeals = meals.filter((m) => m.slot === s.slug);
-                    const state = slotState(slotMeals, date, today, tester.startDate);
+                    const skippedReason = skipped.find((sk) => sk.slot === s.slug)?.reason ?? null;
+                    const isUsual = usualSlugs.includes(s.slug);
+                    const state = slotState(slotMeals, skippedReason, isUsual, date, today, tester.startDate);
                     return (
                       <td key={s.slug} className={`px-3 py-3 ${STATE_CLASS[state]}`}>
                         {STATE_LABEL[state]}
@@ -135,6 +157,9 @@ export default async function BoardPage({
                           <span className="ml-1 text-[12px] text-ink-2">
                             ({slotMeals.map((m) => (m.entryType === "photo" ? "📷" : "✎")).join("")})
                           </span>
+                        )}
+                        {state === "skipped" && skippedReason && (
+                          <span className="ml-1 text-[12px] text-ink-2">({skippedReason})</span>
                         )}
                       </td>
                     );
@@ -149,7 +174,8 @@ export default async function BoardPage({
                     {dayStatus?.reportViewedAt ? "Viewed" : "Not viewed"}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </Card>

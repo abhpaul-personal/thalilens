@@ -1,8 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createTester, nextSignupCode, listTesters, createSignup } from "@/lib/data";
+import { createTester, nextSignupCode, listTesters, createSignup, logEvent } from "@/lib/data";
 import { todayIST, latestStartDate } from "@/lib/date";
+import { parseSrc } from "@/lib/join";
 
 const MAX_SIGNUPS = 40;
 const WHATSAPP_PATTERN = /^[6-9]\d{9}$/;
@@ -11,29 +12,40 @@ const PHONE_TYPES = ["iPhone", "Android"];
 const HOME_FOOD_OPTIONS = ["Most meals", "About half", "Rarely"];
 const AVAILABILITY_OPTIONS = ["Yes", "Not sure"];
 
+const FUNNEL_EVENTS = ["join_page_viewed", "join_form_started"] as const;
+
+// Anonymous /join funnel counter: page views, form started (first field
+// touched), submitted — overall and per src. No personal data and no new
+// cookies — just the existing tester-less events table (events.testerId is
+// nullable), aggregated per day in A9.
+export async function logJoinFunnelEvent(name: (typeof FUNNEL_EVENTS)[number], src?: string) {
+  if (!FUNNEL_EVENTS.includes(name)) return;
+  await logEvent(null, name, src ? { src } : undefined);
+}
+
 export async function joinAction(formData: FormData) {
   const firstName = String(formData.get("firstName") || "").trim();
   const whatsappNumber = String(formData.get("whatsappNumber") || "").trim();
-  const city = String(formData.get("city") || "").trim();
+  const city = String(formData.get("city") || "").trim() || undefined;
   const ageBand = String(formData.get("ageBand") || "").trim();
   const phoneType = String(formData.get("phoneType") || "").trim();
-  const homeFood = String(formData.get("homeFood") || "").trim();
-  const availability = String(formData.get("availability") || "").trim();
+  const homeFood = String(formData.get("homeFood") || "").trim() || undefined;
+  const availability = String(formData.get("availability") || "").trim() || undefined;
   const howHeard = String(formData.get("howHeard") || "").trim() || undefined;
   const referredBy = String(formData.get("referredBy") || "").trim() || undefined;
+  const src = parseSrc(String(formData.get("src") || ""));
   const contactConsent = formData.get("contactConsent") === "1";
 
   if (!firstName) return { error: "Please enter your first name." };
   if (!WHATSAPP_PATTERN.test(whatsappNumber)) {
     return { error: "Enter a valid 10-digit Indian mobile number." };
   }
-  if (!city) return { error: "Please enter your city." };
   if (!AGE_BANDS.includes(ageBand)) return { error: "Please choose your age band." };
   if (!PHONE_TYPES.includes(phoneType)) return { error: "Please choose your phone type." };
-  if (!HOME_FOOD_OPTIONS.includes(homeFood)) {
+  if (homeFood && !HOME_FOOD_OPTIONS.includes(homeFood)) {
     return { error: "Please answer how often you eat home-cooked food." };
   }
-  if (!AVAILABILITY_OPTIONS.includes(availability)) {
+  if (availability && !AVAILABILITY_OPTIONS.includes(availability)) {
     return { error: "Please say whether you can log meals for 7 days in December." };
   }
   if (!contactConsent) return { error: "Please agree to be contacted on WhatsApp to continue." };
@@ -60,7 +72,9 @@ export async function joinAction(formData: FormData) {
     availability,
     howHeard,
     referredBy,
+    src,
     contactConsent,
   });
+  await logEvent(null, "join_submitted", src ? { src } : undefined);
   redirect(`/join/done?token=${tester.token}`);
 }

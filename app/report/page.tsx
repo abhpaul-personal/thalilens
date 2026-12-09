@@ -1,6 +1,13 @@
 import { redirect } from "next/navigation";
 import { getTesterToken, isAdminSession } from "@/lib/auth";
-import { getTesterByToken, listMealsForDate, listActivitiesForDate, getDayStatus, markReportViewed } from "@/lib/data";
+import {
+  getTesterByToken,
+  listMealsForDate,
+  listActivitiesForDate,
+  getDayStatus,
+  markReportViewed,
+  listSkippedMealsForDate,
+} from "@/lib/data";
 import {
   todayIST,
   addDaysIST,
@@ -61,19 +68,54 @@ export default async function ReportPage({
     );
   }
 
-  const [mealRows, activityRows, yesterdayActivities, dayStatus] = await Promise.all([
+  const [mealRows, activityRows, yesterdayActivities, dayStatus, skippedRows] = await Promise.all([
     listMealsForDate(tester.id, date),
     listActivitiesForDate(tester.id, date),
     listActivitiesForDate(tester.id, addDaysIST(date, -1)),
     getDayStatus(tester.id, date),
+    listSkippedMealsForDate(tester.id, date),
   ]);
 
   await markReportViewed(tester.id, date);
+
+  // Part C.1 (SPEC.md): at 21:30, if dinner is neither logged nor skipped,
+  // the report leads with a prompt instead of the summary.
+  const dinnerLogged = mealRows.some((m) => m.slot === "dinner");
+  const dinnerSkipped = skippedRows.some((s) => s.slot === "dinner");
+  if (isToday && !dinnerLogged && !dinnerSkipped) {
+    return (
+      <Screen>
+        <div className="pt-2">
+          <Label>Report · {date}</Label>
+          <h1 className="text-[26px] font-bold tracking-[-0.5px]">Dinner not logged yet</h1>
+        </div>
+        <Card>
+          <p className="text-[15px] text-ink-2 mb-3">Add it or mark it skipped?</p>
+          <div className="flex gap-3">
+            <Link
+              href="/log/dinner"
+              className="rounded-full bg-green text-white font-semibold text-[14px] px-4 py-2"
+            >
+              Add dinner
+            </Link>
+            <Link
+              href="/today"
+              className="rounded-full border-2 border-green text-green font-semibold text-[14px] px-4 py-2"
+            >
+              Mark skipped on Today
+            </Link>
+          </div>
+        </Card>
+      </Screen>
+    );
+  }
 
   const targets = computeTargets(tester.sex, tester.goal);
   const report = computeDailyReport({
     date,
     meals: mealRows,
+    skippedMeals: skippedRows,
+    isFasting: Boolean(dayStatus?.isFasting),
     burnedKcal: activityRows.reduce((sum, a) => sum + a.kcalBurned, 0),
     waterMl: dayStatus?.waterMl ?? 0,
     targets,

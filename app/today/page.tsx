@@ -12,6 +12,7 @@ import {
   logEvent,
   clearLoggedEvent,
   getSignupForTester,
+  listSkippedMealsForDate,
 } from "@/lib/data";
 import {
   todayIST,
@@ -22,9 +23,11 @@ import {
   dinnerCheckDatesFor,
   foundingOfferDateFor,
   surveyDateFor,
+  yesterdayIST,
+  lateWindowOpenNow,
 } from "@/lib/date";
 import { formatLongDate } from "@/lib/format";
-import { SLOTS } from "@/lib/slots";
+import { SLOTS, usualSlotsOrDefault } from "@/lib/slots";
 import { Screen } from "@/components/ui/Screen";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
@@ -38,15 +41,16 @@ import { MissingContactInfoCard } from "@/components/MissingContactInfoCard";
 import { DinnerCheckCard } from "@/components/DinnerCheckCard";
 import { FoundingOfferCard } from "@/components/FoundingOfferCard";
 import { SurveyCard } from "@/components/SurveyCard";
+import { FastingDayButton } from "@/components/FastingDayButton";
 import { upiPaymentLink, upiId } from "@/lib/upi";
 import Link from "next/link";
 
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ previewDay?: string; resetTip?: string }>;
+  searchParams: Promise<{ previewDay?: string; resetTip?: string; view?: string; showAll?: string }>;
 }) {
-  const { previewDay: rawPreviewDay, resetTip } = await searchParams;
+  const { previewDay: rawPreviewDay, resetTip, view, showAll } = await searchParams;
 
   const token = await getTesterToken();
   if (!token) redirect("/link-needed");
@@ -67,10 +71,25 @@ export default async function TodayPage({
 
   const day = dayOfTestFor(tester.startDate, today);
   const beforeStart = isBeforeStartFor(tester.startDate, today);
-  const meals = await listMealsForDate(tester.id, today);
   const dayStatus = await getDayStatus(tester.id, today);
   const todaysActivities = await listActivitiesForDate(tester.id, today);
   const targets = tester.targets as Record<string, number> | null;
+
+  // Yesterday window (late logging, SPEC.md): the switch only ever shows
+  // when it's still possible to act on yesterday, and only the meal-slot
+  // section below reacts to it — water, activity and the set-day cards
+  // stay bound to the real "today".
+  const yesterdayWindowOpen = lateWindowOpenNow();
+  const viewDate = view === "yesterday" && yesterdayWindowOpen ? yesterdayIST(today) : today;
+  const todaysMeals = await listMealsForDate(tester.id, today);
+  const meals = viewDate === today ? todaysMeals : await listMealsForDate(tester.id, viewDate);
+  const skippedRows = await listSkippedMealsForDate(tester.id, viewDate);
+  const skippedBySlot = new Map(skippedRows.map((s) => [s.slot, s.reason]));
+  const viewDayStatus = viewDate === today ? dayStatus : await getDayStatus(tester.id, viewDate);
+  const usualSlugs = usualSlotsOrDefault(tester.usualSlots);
+  const showAllMeals = showAll === "1" || usualSlugs.length === SLOTS.length;
+  const visibleSlots = showAllMeals ? SLOTS : SLOTS.filter((s) => usualSlugs.includes(s.slug));
+  const hiddenCount = SLOTS.length - visibleSlots.length;
 
   // A9 bug fix: testers who signed up via /join before WhatsApp number and
   // age band were collected (or skipped a field that's now required) get
@@ -114,7 +133,7 @@ export default async function TodayPage({
     const isSurveyDay = previewDay !== null ? previewDay === 8 : today >= surveyDate;
 
     if (isDinnerCheckDay) {
-      const dinnerLogged = meals.some((m) => m.slot === "dinner");
+      const dinnerLogged = todaysMeals.some((m) => m.slot === "dinner");
       const afterNine = minutesSinceMidnightIST() >= DINNER_CHECK_FALLBACK_MINUTES_IST;
       const existingCheck = previewDay === null ? await getDinnerCheckForDate(tester.id, today) : null;
       showDinnerCheck = (previewDay !== null || dinnerLogged || afterNine) && !existingCheck;
@@ -163,15 +182,51 @@ export default async function TodayPage({
         </Card>
       )}
 
+      <div className="flex items-center justify-between">
+        {yesterdayWindowOpen ? (
+          <div className="flex gap-2">
+            <Link
+              href="/today"
+              className={`text-[13px] font-semibold px-3 py-1 rounded-full ${
+                viewDate === today ? "bg-green text-white" : "text-green underline"
+              }`}
+            >
+              Today
+            </Link>
+            <Link
+              href="/today?view=yesterday"
+              className={`text-[13px] font-semibold px-3 py-1 rounded-full ${
+                viewDate !== today ? "bg-green text-white" : "text-green underline"
+              }`}
+            >
+              Yesterday
+            </Link>
+          </div>
+        ) : (
+          <span />
+        )}
+        {viewDate === today && <FastingDayButton isFasting={Boolean(viewDayStatus?.isFasting)} />}
+      </div>
+
       <div className="flex flex-col gap-3">
-        {SLOTS.map((slot) => (
+        {visibleSlots.map((slot) => (
           <MealSlotCard
             key={slot.slug}
             slotLabel={slot.label}
             slotSlug={slot.slug}
+            date={viewDate}
             meals={meals.filter((m) => m.slot === slot.slug)}
+            skippedReason={skippedBySlot.get(slot.slug) ?? null}
           />
         ))}
+        {hiddenCount > 0 && !showAllMeals && (
+          <Link
+            href={`/today${viewDate !== today ? "?view=yesterday&" : "?"}showAll=1`}
+            className="text-[13px] text-green font-semibold underline self-start"
+          >
+            Show all meals
+          </Link>
+        )}
       </div>
 
       <WaterCard

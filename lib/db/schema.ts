@@ -33,6 +33,10 @@ export const testers = pgTable("testers", {
   // starting with T0 (Abhijit's own internal test accounts) default to
   // false; every other tester defaults to true. Editable any time in A1.
   includeInResults: boolean("include_in_results").notNull().default(true),
+  // Which slots this tester normally logs (T2 / About, "My usual meals").
+  // Null means "all five" (the default) rather than storing every slug for
+  // every tester — see lib/slots.ts's usualSlotsOrDefault.
+  usualSlots: jsonb("usual_slots").$type<string[] | null>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -58,6 +62,10 @@ export const dayStatus = pgTable(
     waterNotSent: boolean("water_not_sent").notNull().default(true),
     activityNotSent: boolean("activity_not_sent").notNull().default(true),
     waterMl: integer("water_ml").notNull().default(0),
+    // "Fasting today" (one tap, Today). Suppresses calorie/protein/fibre
+    // tips on this day's report and excuses the day from pass mark 1's
+    // denominator (SPEC.md's late-logging/skip-meal section).
+    isFasting: boolean("is_fasting").notNull().default(false),
   },
   (table) => [uniqueIndex("day_status_tester_date_idx").on(table.testerId, table.date)]
 );
@@ -113,6 +121,11 @@ export const meals = pgTable("meals", {
   corrected: boolean("corrected").notNull().default(false),
   loggedBy: text("logged_by").notNull().default("tester"),
   isPractice: boolean("is_practice").notNull().default(false),
+  // True when this entry was logged for a previous day (the late-logging
+  // window: until the next day's REPORT_TIME). hoursLate is only set then,
+  // measuring how many hours past that day's own REPORT_TIME it was added.
+  isLate: boolean("is_late").notNull().default(false),
+  hoursLate: real("hours_late"),
   openedAt: timestamp("opened_at", { withTimezone: true }).notNull().defaultNow(),
   closedAt: timestamp("closed_at", { withTimezone: true }),
 });
@@ -265,6 +278,10 @@ export const signups = pgTable("signups", {
   availability: text("availability"),
   howHeard: text("how_heard"),
   referredBy: text("referred_by"),
+  // Optional ?src= on /join (letters, numbers, dashes, max 20 chars) — a
+  // simple campaign/source tag, validated and truncated in app/join/page.tsx
+  // before it ever reaches here or the events table.
+  src: text("src"),
   contactConsent: boolean("contact_consent").notNull().default(false),
   // Set whenever an admin saves the Edit details form (A9 / A3), so the UI
   // can show "Edited by admin on [date]" and tell tester-entered details
@@ -273,6 +290,24 @@ export const signups = pgTable("signups", {
   status: text("status").notNull().default("added"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// A tester-chosen "skip" for one slot on one date, with a reason (Skip a
+// meal, SPEC.md). Logging a meal for the same tester/date/slot deletes the
+// matching row (logging supersedes a skip) — see lib/data.ts's createMeal.
+export const skippedMeals = pgTable(
+  "skipped_meals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    testerId: uuid("tester_id")
+      .notNull()
+      .references(() => testers.id),
+    date: date("date").notNull(),
+    slot: text("slot").notNull(),
+    reason: text("reason").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("skipped_meals_tester_date_slot_idx").on(table.testerId, table.date, table.slot)]
+);
 
 // Not tester-scoped (one row per calendar date, across all testers), so it
 // is intentionally NOT part of the tester delete batch in lib/data.ts.
