@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.17, 9 December 2026 (a "Your week" calendar on Today and the report page, previous/next day on the report page, a week summary after day 7, and the same calendar in A7; plus late logging, skipping meals, fasting days, "my usual meals", and `/join` optional fields with an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.18, 9 December 2026 (navigation: a tester bottom/top bar — Today, Snap with a time-based slot suggestion, Week with an unlocked-report badge, Me — and an admin sidebar/phone bar with action badges, new A10 Spot checks and A11 Requests pages; plus the previous update's "Your week" calendar, late logging, skipping meals, fasting days, "my usual meals", and `/join` optional fields with an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -63,6 +63,8 @@ Meals logged before this change (`estimate_method = "model"`) have no breakdown 
 
 Testers have already seen the ThaliLens intro note and demo videos, so the alpha must look like them. Reference screenshots are in `design/`: `reference-screens.png` shows all of them together, and there is one file per screen (setup, targets, estimate, question, refill, water-activity, report, trial). **Copy the look from these images, not the behaviour.** Where an image and this spec differ, the spec wins. For example, the alpha has no paywall screen (`trial.png` is for style only), and refills use the keyboard mic instead of a record button.
 
+`design/navigation-mockup.html` is the approved reference for the tester bottom/top bar and the admin sidebar/phone bar — see section "Navigation" below. It uses a Tabler icon webfont for its own rendering only; the real app always uses lucide-react, per the Components list below.
+
 ### Colours (CSS variables)
 
 | Token | Hex | Use |
@@ -108,6 +110,22 @@ Light mode only for the alpha. No gradients, no shadows beyond a hairline border
 
 ### Admin area
 Same colours and font, but it can be dense: tables and a desktop-friendly layout are fine.
+
+## 3c. Navigation
+
+Reference: `design/navigation-mockup.html` (layout, labels, colours and states — icons are lucide-react in the real app, not that file's webfont).
+
+**Testers.** Under 768 px: a bottom bar, always visible while scrolling, four items with icon and label — `Today` (the Today screen), `Snap` (a raised round `--green` button in the middle, opens the snap flow full screen), `Week` (the weekly calendar and reports, i.e. T7), `Me` (profile and settings, i.e. T9). 768 px and up: a slim top bar instead — `ThaliLens` on the left, `Today`/`Week`/`Me`, and a `Snap a meal` button on the right. Same behaviour and badges either way. Tap targets at least 48 px, labels always shown, the active item in green with a bolder label. No hamburger menus for testers, ever.
+
+- **Snap's slot suggestion:** pre-selected from the time, IST — Breakfast before 11:00, Lunch 11:00 to 16:00, Evening snack 16:00 to 19:00, Dinner after 19:00. A slot the tester has already skipped today, or that isn't one of their usual meals, is never suggested — the next usual, not-yet-skipped slot is picked instead, walking forward through B/L/S/D/Dr. Shows `Suggested from the time: <slot>` with a `Change meal` option to switch to another usual slot. A meal-card's own Snap/Skip buttons on Today are an explicit choice and never show this banner.
+- **Week's badge:** an amber dot on `Week` once that day's report unlocks (`REPORT_TIME` or `Finish my day`), clearing once the tester opens the report for that day (`day_status.report_viewed_at`).
+- **Hidden on focused flows:** consent, setup, `/setup/targets`, the snap and estimate flow (T4), the one question, and the meal detail page (T5) all hide the bar and show a back arrow at the top instead.
+- iPhone: respects `env(safe-area-inset-bottom)` so the bar never clashes with Safari's own bottom toolbar or the home indicator — test both in Safari and opened from the home screen icon.
+- The future iPhone and Android apps reuse the same four-item bottom bar.
+
+**Admin.** 768 px and up: a left sidebar, `ThaliLens admin` at the top, three groups — Daily (Board, Sign-ups, Tester reports), Checks (Dinner checks, Deposits, Spot checks), Overview (Results, Testers, Requests). The active item gets a `--green-tint` background and green text. Amber badges count only things needing action — new sign-ups (status `new`), dinner checks waiting for confirmation, deposits claimed but not confirmed, open `Delete my data` requests — and never show at zero. Under 768 px: a bottom bar with Board, Sign-ups, Reports and More; `More` opens a list of the remaining screens with their own badges, and its own badge is their total.
+
+- **A10 Spot checks** and **A11 Requests** are their own pages (spot checks across every tester with an accuracy summary; delete requests with links to each tester's A3) rather than being folded into another screen.
 
 ## 4. Tester screens
 
@@ -171,8 +189,10 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 **Your week card.** Just below the header, a card showing the tester's 7 days from `start_date` as 7 tiles in one row (also shown on T7, section 4). Each tile: weekday, date, and one of — calories for that day (about X, rounded to 50), `Fast` on a fasting day, or `Today` for the current day. Under the number, one dot per usual meal slot in B/L/S/D/Dr order (only usual slots): filled green `#0F6E56` logged, amber `#BA7517` added late, a short grey dash skipped, hollow missed, dashed not yet (today only). Future days are greyed out and not tappable. Tapping a tile selects it and shows calories and protein against target, one line on meals (for example `Dinner added late` or `Fasting day noted`), and an `Open report` button — for today, `Report locked until 9:30 PM` plus `Finish my day` until the report unlocks. Header: `Your week`, `Day N of 7`, and the date range; a tester with days before `start_date` (practice) gets a `‹ Practice days` link showing those the same way. After day 7 the title becomes `Your 7 days` and a `See your week summary` button opens a page with average calories and protein, best and weakest meal slot, and days logged.
 
+**Navigation.** Today sits behind the `Today` tab of the bottom/top bar (section 3c); the bar's `Snap` button is the main way into T4, pre-selecting a slot from the time of day.
+
 ### T4 Snap and estimate
-- Choose slot (preselected from the card tapped), then open the camera with a file input (`accept="image/*" capture="environment"`), also allowing a pick from the gallery (a separate control with no `capture` attribute, so mobile browsers offer the photo library rather than forcing the camera).
+- Choose slot — preselected from the card tapped on Today, or from the time of day when opened via the nav bar's `Snap` button (section 3c), with a `Suggested from the time: <slot>` banner and `Change meal` option in that case only — then open the camera with a file input (`accept="image/*" capture="environment"`), also allowing a pick from the gallery (a separate control with no `capture` attribute, so mobile browsers offer the photo library rather than forcing the camera).
 - Optional note field: `Anything the photo can't show? For example, cooked in ghee.`
 - `Can't take a photo? Describe it instead`: for a meal that can't be photographed (already finished, a drink, etc.), a typed description replaces the photo and goes through the same confidence routing below, using a text-only model call. Each meal stores an `entry_type` of `photo` or `described`; described entries show on Today exactly like photo entries, with no visual difference.
 - Show a progress state while the model runs.
@@ -240,15 +260,16 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   4. Did you use refills? Were they easy? (Yes easy, Yes but fiddly, No)
   5. What should we change first? (text)
 
-### T9 About
-- What ThaliLens Alpha is, the alpha and beta line, how estimates work (ICMR-NIN targets, Indian Food Composition Tables, confidence), a "My usual meals" card (same chips as T2 setup, editable any time), a contact line to message Abhijit on WhatsApp, and `Delete my data` which sends a request to the admin.
+### T9 About (the nav bar's `Me` tab)
+- Name and age band, what ThaliLens Alpha is, the alpha and beta line, how estimates work (ICMR-NIN targets, Indian Food Composition Tables, confidence), a "My usual meals" card (same chips as T2 setup, editable any time), read-only daily targets, an always-visible add-to-home-screen help card, a contact line to message Abhijit on WhatsApp, and `Delete my data` which sends a request to the admin.
 - "Sends a request to the admin" is a note on the tester's own events, surfaced as a "Data deletion requests" card on A1 — not a new table, since an event (already tester-scoped and in the delete batch) is enough to record a request and its handling.
 
 ## 5. Admin screens
 
+Navigated via the sidebar (768 px and up) or bottom bar plus `More` (under 768 px) described in section 3c, grouped Daily (A2 Board, A9 Sign-ups, A7 Tester reports), Checks (A4 Dinner checks, A5 Deposits, A10 Spot checks), Overview (A6 Results, A1 Testers, A11 Requests).
+
 - **A1 Testers:** create a tester (code like T07, first name, optional age band, optional start date), copy their link, reset the token. `start_date` defaults to the day after the link is created (clamped into `[TEST_WINDOW_START, LATEST_START_DATE]`) and is editable any time — editing it immediately shifts that tester's day counter, practice boundary, report range and set-day card dates.
   - **Include in results:** a per-tester toggle feeding A6. Demo testers and any code starting with `T0` (Abhijit's own internal test accounts) default to excluded; every other tester, including self-signups, defaults to included. Editable any time.
-  - **Data deletion requests:** a card above the table listing testers with an unhandled "delete my data" request from T9, with a link to their A3 detail (for the actual delete, which still requires typing their code) and a "Dismiss" button for requests the admin has handled another way.
   - **Pause / Resume:** pausing keeps all the tester's data but their link shows `Your ThaliLens test is paused. Message Abhijit on WhatsApp if this is a mistake.` instead of the app. Resume undoes it immediately.
   - **Delete:** permanently removes the tester and all their data in every table (consents, meals, refills, water, activities, day status, dinner checks, deposits, survey answers, events) in one database transaction, so nothing is left half-removed. Before deleting, shows exactly what will be removed and requires typing the tester's code (for example T07) to confirm. After deleting, the tester's link stops working and they disappear from the board and results.
   - Pause and Delete are visually separate from Copy link and Reset link, and Delete is in `--alert` red (#B8452B) so it can't be tapped by mistake.
@@ -276,6 +297,8 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - **A9 Sign-ups:** every `/join` submission, newest first: when they joined, their code, first name, WhatsApp number (shown as a tap-to-chat link to `https://wa.me/91<number>`, or flagged if missing), city (optional), age band (flagged if missing), phone, home food (optional), 7-day availability (optional), source (how they heard, who shared it with them if given, and the `?src=` tag if any), a status (`new`, `contacted`, `added`, `declined`), a Link action (re-shows the tester's already-created link, for whenever the admin needs to resend it), an Edit details action (see below), and the same Pause/Delete as A1. City, home food and availability are optional at `/join`; WhatsApp number, age band, phone type and consent stay required. Since `/join` creates the tester and signs them in immediately (T0), every row starts `added` — the status is the admin's own follow-up tracking (for example "I've messaged them to check in"), not a gate on access, and there is no separate "create tester" step here.
   - **`/join` funnel counter:** an anonymous header above the table showing page views, form started (first field touched) and submitted, for a chosen day, plus the same three counts broken down by `?src=` tag. No personal data and no new cookies — just the existing `events` table (already tester-less-capable and in the delete batch by construction, since `tester_id` is nullable there).
   - **`?src=`:** an optional query parameter on `/join` — letters, numbers and dashes, max 20 characters; anything else is dropped. Stored on the signup and tagged on that tester's three funnel events.
+- **A10 Spot checks:** every spot check across every tester, newest alongside an accuracy summary (the share whose reference figure falls inside that meal's estimated range), with a link to each tester's A3.
+- **A11 Requests:** the `Delete my data` requests card moved out of A1 onto its own page — testers with an unhandled request from T9, a link to their A3 detail (for the actual delete, which still requires typing their code), and a `Dismiss` button for requests the admin has handled another way.
 - **Edit details (A9 and A3):** opens a small form with every sign-up/tester field — first name, WhatsApp number, city, age band, phone, home food, availability, how they heard, who shared it, start date — using the same option sets and WhatsApp validation as `/join`, but nothing is required: an admin can save with only the fields they actually know filled in. Saving writes to the same `testers` and `signups` rows that `/join` and the Today missing-info card use (so once WhatsApp number and age band are both filled in this way, that card stops showing for that tester), stamps `signups.admin_edited_at`, and shows "Edited by admin on [date]" under the row so tester-entered details can be told apart from admin-entered ones. A tester created directly in A1 has no sign-up row yet — the first admin edit creates one.
 
 ## 6. Data model (minimum)
@@ -418,6 +441,11 @@ The stored/displayed shape, after the app calculates calories and macros from `c
 - Previous/next day on the report page never goes past today or before the tester's earliest practice day, and marks practice days `Practice`.
 - After a tester's day 7, the card title becomes `Your 7 days` and `See your week summary` shows correct averages, best/weakest slot and days logged.
 - A7 shows the same week calendar per tester, and its previous/next day buttons move the whole page's date filter.
+- The tester bottom bar (under 768 px) and top bar (768 px and up) both work in Safari and opened from the home screen icon, with safe-area padding so the bottom bar never clashes with Safari's toolbar or the home indicator.
+- Snap suggests the right slot at four different times of day, skipping an already-skipped or non-usual slot — check with the admin date/time override — and shows `Suggested from the time` with `Change meal` only when opened from the nav bar, never from a meal card's own Snap button.
+- The amber dot on `Week` appears once today's report unlocks and clears once the tester opens it.
+- The bar is hidden, with a back arrow instead, on consent, setup, `/setup/targets`, the snap/estimate flow and the meal detail page.
+- The admin sidebar (768 px and up) and phone bottom bar plus `More` (under 768 px) show the right badge counts, and no badge at zero.
 
 ## 12. Reminders (beta and real app, not in the alpha)
 

@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  /* Light mode only (SPEC.md 3b/Navigation) — never follow the phone's
+     dark mode, so browser-native UI (form controls, scrollbars) stays light too. */
+  color-scheme: light;
   --bg: #fbf7ef;
   --card: #ffffff;
   --line: #efe8d8;

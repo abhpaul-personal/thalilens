@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ArrowLeft } from "lucide-react";
 import { getTesterToken } from "@/lib/auth";
 import { getTesterByToken, listMealsForDateRange } from "@/lib/data";
 import { addDaysIST, todayIST } from "@/lib/date";
@@ -36,7 +37,11 @@ export default async function WeekSummaryPage() {
 
   return (
     <Screen>
-      <div className="pt-2">
+      <Link href="/report" className="flex items-center gap-1 text-[13px] text-ink-2">
+        <ArrowLeft size={16} />
+        Back
+      </Link>
+      <div>
         <Label>Your 7 days</Label>
         <h1 className="text-[26px] font-bold tracking-[-0.5px]">Week summary</h1>
       </div>

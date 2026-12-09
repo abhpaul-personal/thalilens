@@ -12,3 +12,4 @@ Rules:
 - If something in SPEC.md is unclear or conflicts, ask me instead of guessing.
 - Every new table that stores tester data must have a tester_id column and must be added to the tester delete batch in lib/data.ts in the same step it is created.
 - Run `npm test` at the end of every build step. It includes a schema-driven test that writes to every table with a tester_id column and confirms deleting a tester leaves no row behind anywhere.
+- Follow the Navigation section of SPEC.md and design/navigation-mockup.html for any new screen. Testers never get a hamburger menu.

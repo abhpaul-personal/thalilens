@@ -60,7 +60,26 @@ Run this whole block once on each phone (it's fine to log extra meals — GO1 is
 | 3.13 | Check the database, Vercel logs, and any storage for a stored meal photo | No photo found anywhere — only items/numbers in `meals` | [ ] Pass / [ ] Fail | |
 | 3.14 | Alpha/beta wording: welcome screen, header badge, report footer, About screen | Matches SPEC.md section 1 exactly on all four | [ ] Pass / [ ] Fail | |
 
-## 4. Environment variables — Production (Vercel)
+## 4. Navigation
+
+Reference: `design/navigation-mockup.html` and SPEC.md section 3c.
+
+| # | Step | Expected result | iPhone Safari | Android Chrome | Notes |
+|---|---|---|---|---|---|
+| 4.1 | Open `/today` on a phone, both in Safari and from the home screen icon | A bottom bar with Today / Snap / Week / Me, Snap a raised green circle in the middle, labels always shown, safe-area padding so it never clashes with Safari's toolbar or the home indicator | [ ] Pass / [ ] Fail | [ ] Pass / [ ] Fail | |
+| 4.2 | Resize to 768 px and above (or open on a laptop) | The bottom bar is replaced by a slim top bar: ThaliLens, Today, Week, Me, and a "Snap a meal" button on the right | [ ] Pass / [ ] Fail (single check) | | |
+| 4.3 | As admin, use the date/time override to check Snap's suggestion before 11:00, 11:00-16:00, 16:00-19:00 and after 19:00 | Breakfast / Lunch / Evening snack / Dinner suggested respectively, each with "Suggested from the time" and a "Change meal" option | [ ] Pass / [ ] Fail | | |
+| 4.4 | Skip today's suggested slot, then tap the nav bar's Snap button again | The suggestion skips to the next usual, not-yet-skipped slot instead | [ ] Pass / [ ] Fail | | |
+| 4.5 | Tap "+ Snap" directly on a meal card on Today | Opens straight to that slot, with no "Suggested from the time" banner | [ ] Pass / [ ] Fail | | |
+| 4.6 | Before today's report unlocks, then after (or after "Finish my day") | No dot on Week before unlock; an amber dot appears on Week once unlocked | [ ] Pass / [ ] Fail | | |
+| 4.7 | Open the report after the dot appears | The dot clears | [ ] Pass / [ ] Fail | | |
+| 4.8 | Open consent, setup, `/setup/targets`, the snap/estimate flow, and a meal's detail page | The nav bar is hidden on each; a back arrow appears at the top instead | [ ] Pass / [ ] Fail | | |
+| 4.9 | On a laptop, open `/admin` | A left sidebar: "ThaliLens admin", then Daily (Board, Sign-ups, Tester reports), Checks (Dinner checks, Deposits, Spot checks), Overview (Results, Testers, Requests); the active item has a light green background | [ ] Pass / [ ] Fail (single check) | | |
+| 4.10 | Create a new sign-up, a dinner check awaiting confirmation, a deposit claimed but not confirmed, and a delete request | Each shows an amber badge with the right count on its sidebar item, and no badge anywhere the count is zero | [ ] Pass / [ ] Fail (single check) | | |
+| 4.11 | Open `/admin` on a phone | A bottom bar: Board, Sign-ups, Reports, More; More's own badge is the total of the others' badges; tapping More lists the remaining screens with their badges | [ ] Pass / [ ] Fail | | |
+| 4.12 | Open `/admin/spot-checks` and `/admin/requests` | Each is its own page: spot checks across every tester with an accuracy summary; delete requests with links to each tester | [ ] Pass / [ ] Fail (single check) | | |
+
+## 5. Environment variables — Production (Vercel)
 
 As of this update, `REPORT_TIME` is now read by the code (`lib/date.ts`, default `21:30` if unset) — if you want a different report-unlock time, set it; otherwise no action needed there.
 
@@ -74,7 +93,7 @@ Already present and unaffected by this round: `ADMIN_PASSWORD`, `ANTHROPIC_API_K
 
 Still not actually set (code defaults match SPEC.md exactly, so nothing is broken, but they're not in Vercel): `TEST_WINDOW_START`, `TEST_WINDOW_END`, `LATEST_START_DATE`. Not required, but setting them explicitly removes the risk of a silent mismatch later — your call whether that's worth doing now.
 
-## 5. Cleanup
+## 6. Cleanup
 
 Do this after every step above has a result, pass or fail:
 

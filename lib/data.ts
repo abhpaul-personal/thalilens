@@ -533,6 +533,17 @@ export async function listSpotChecksForTester(testerId: string) {
   return db.select().from(spotChecks).where(eq(spotChecks.testerId, testerId));
 }
 
+// Admin "Spot checks" page: every spot check across all testers, with the
+// tester and meal it's checking so the accuracy summary can be computed
+// without a second query per row.
+export async function listAllSpotChecks() {
+  return db
+    .select({ spotCheck: spotChecks, meal: meals, tester: testers })
+    .from(spotChecks)
+    .innerJoin(meals, eq(spotChecks.mealId, meals.id))
+    .innerJoin(testers, eq(spotChecks.testerId, testers.id));
+}
+
 export async function getDigestLogForDate(date: string) {
   const [row] = await db.select().from(digestLog).where(eq(digestLog.date, date));
   return row ?? null;
@@ -955,4 +966,21 @@ export async function listPendingDataDeletionRequests() {
     pending.push({ testerId: r.testerId, at: r.at });
   }
   return pending;
+}
+
+// Admin nav badges: counts only things needing action, never a backlog
+// total — a zero is simply no badge (see components/nav/AdminNav.tsx).
+export async function getAdminBadgeCounts() {
+  const [allSignups, allDinnerChecks, allDeposits, pendingDeletions] = await Promise.all([
+    listAllSignups(),
+    listAllDinnerChecks(),
+    listAllDeposits(),
+    listPendingDataDeletionRequests(),
+  ]);
+  return {
+    newSignups: allSignups.filter(({ signup }) => signup.status === "new").length,
+    dinnerChecksWaiting: allDinnerChecks.filter(({ check }) => check.insideRange === null).length,
+    depositsWaiting: allDeposits.filter(({ deposit }) => deposit.status === "claimed").length,
+    requestsOpen: pendingDeletions.length,
+  };
 }

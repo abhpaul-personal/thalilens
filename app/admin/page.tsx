@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { listTesters, listPendingDataDeletionRequests, getTesterById } from "@/lib/data";
+import { listTesters } from "@/lib/data";
 
 export const dynamic = "force-dynamic";
 import { Card } from "@/components/ui/Card";
@@ -10,15 +10,10 @@ import { TesterDangerActions } from "@/components/admin/TesterDangerActions";
 import { TesterStartDateCell } from "@/components/admin/TesterStartDateCell";
 import { SeedDemoTestersButton } from "@/components/admin/SeedDemoTestersButton";
 import { IncludeInResultsToggle } from "@/components/admin/IncludeInResultsToggle";
-import { AcknowledgeDeletionButton } from "@/components/admin/AcknowledgeDeletionButton";
 import { createTesterAction } from "./actions";
 
 export default async function AdminPage() {
   const testers = await listTesters();
-  const pendingDeletions = await listPendingDataDeletionRequests();
-  const pendingDeletionTesters = await Promise.all(
-    pendingDeletions.map(async (r) => ({ ...r, tester: await getTesterById(r.testerId) }))
-  );
 
   return (
     <main className="min-h-screen bg-bg">
@@ -28,53 +23,10 @@ export default async function AdminPage() {
             <Label>Admin</Label>
             <h1 className="text-[26px] font-bold tracking-[-0.5px]">Testers</h1>
           </div>
-          <div className="flex flex-wrap gap-4 justify-end">
-            <Link href="/admin/board" className="text-[13px] text-green font-semibold underline">
-              Board
-            </Link>
-            <Link href="/admin/reports" className="text-[13px] text-green font-semibold underline">
-              Reports
-            </Link>
-            <Link href="/admin/dinner-checks" className="text-[13px] text-green font-semibold underline">
-              Dinner checks
-            </Link>
-            <Link href="/admin/deposits" className="text-[13px] text-green font-semibold underline">
-              Deposits
-            </Link>
-            <Link href="/admin/results" className="text-[13px] text-green font-semibold underline">
-              Results
-            </Link>
-            <Link href="/admin/signups" className="text-[13px] text-green font-semibold underline">
-              Sign-ups
-            </Link>
-          </div>
+          <Link href="/admin/requests" className="text-[13px] text-green font-semibold underline">
+            Requests
+          </Link>
         </div>
-
-        {pendingDeletionTesters.length > 0 && (
-          <Card className="bg-amber-tint border-none">
-            <h2 className="text-[17px] font-semibold mb-2">Data deletion requests</h2>
-            <ul className="flex flex-col gap-2">
-              {pendingDeletionTesters.map(({ testerId, tester }) => (
-                <li key={testerId} className="flex items-center justify-between gap-3">
-                  <span className="text-[15px]">
-                    {tester ? `${tester.code} — ${tester.firstName}` : testerId}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    {tester && (
-                      <Link
-                        href={`/admin/testers/${tester.code}`}
-                        className="text-[13px] text-green font-semibold underline"
-                      >
-                        View
-                      </Link>
-                    )}
-                    <AcknowledgeDeletionButton testerId={testerId} />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
 
         <Card>
           <h2 className="text-[17px] font-semibold mb-3">Add a tester</h2>

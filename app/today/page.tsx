@@ -28,7 +28,7 @@ import {
   reportUnlockMinutesIST,
 } from "@/lib/date";
 import { formatLongDate } from "@/lib/format";
-import { SLOTS, usualSlotsOrDefault } from "@/lib/slots";
+import { SLOTS, usualSlotsOrDefault, suggestedSlotNow } from "@/lib/slots";
 import { computeTargets } from "@/lib/targets";
 import { getWeekCalendarData } from "@/lib/week";
 import { Screen } from "@/components/ui/Screen";
@@ -37,6 +37,7 @@ import { Label } from "@/components/ui/Label";
 import { AlphaBadge } from "@/components/ui/AlphaBadge";
 import { MealSlotCard } from "@/components/MealSlotCard";
 import { WeekCalendar } from "@/components/WeekCalendar";
+import { TesterNavShell } from "@/components/nav/TesterNavBar";
 import { WaterCard } from "@/components/WaterCard";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FinishDayButton } from "@/components/FinishDayButton";
@@ -94,11 +95,19 @@ export default async function TodayPage({
   const meals = viewDate === today ? todaysMeals : await listMealsForDate(tester.id, viewDate);
   const skippedRows = await listSkippedMealsForDate(tester.id, viewDate);
   const skippedBySlot = new Map(skippedRows.map((s) => [s.slot, s.reason]));
+  const todaysSkipped = viewDate === today ? skippedRows : await listSkippedMealsForDate(tester.id, today);
   const viewDayStatus = viewDate === today ? dayStatus : await getDayStatus(tester.id, viewDate);
   const usualSlugs = usualSlotsOrDefault(tester.usualSlots);
   const showAllMeals = showAll === "1" || usualSlugs.length === SLOTS.length;
   const visibleSlots = showAllMeals ? SLOTS : SLOTS.filter((s) => usualSlugs.includes(s.slug));
   const hiddenCount = SLOTS.length - visibleSlots.length;
+
+  const suggestedSlot = suggestedSlotNow({
+    minutesSinceMidnight: minutesSinceMidnightIST(),
+    usualSlugs,
+    skippedSlugsToday: todaysSkipped.map((s) => s.slot),
+  });
+  const weekBadge = todayReportUnlocked && !dayStatus?.reportViewedAt;
 
   // A9 bug fix: testers who signed up via /join before WhatsApp number and
   // age band were collected (or skipped a field that's now required) get
@@ -162,6 +171,7 @@ export default async function TodayPage({
   }
 
   return (
+    <TesterNavShell active="today" snapHref={`/log/${suggestedSlot}?suggested=1`} weekBadge={weekBadge}>
     <Screen>
       <div className="flex items-center justify-between pt-2">
         <div>
@@ -285,10 +295,7 @@ export default async function TodayPage({
           View report
         </Link>
       </Card>
-
-      <Link href="/about" className="text-[13px] text-ink-2 underline self-center">
-        About ThaliLens Alpha
-      </Link>
     </Screen>
+    </TesterNavShell>
   );
 }

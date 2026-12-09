@@ -1,4 +1,6 @@
 import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import { getTesterToken, isAdminSession } from "@/lib/auth";
 import { getTesterByToken, getMealById, listRefillsForMeal } from "@/lib/data";
 import { slotLabel, isValidSlot } from "@/lib/slots";
@@ -28,7 +30,11 @@ export default async function MealDetailPage({
 
   return (
     <Screen>
-      <div className="flex flex-col gap-1 pt-2">
+      <Link href="/today" className="flex items-center gap-1 text-[13px] text-ink-2">
+        <ArrowLeft size={16} />
+        Back
+      </Link>
+      <div className="flex flex-col gap-1">
         <Label>{slotLabel(slot)}</Label>
         <h1 className="text-[26px] font-bold tracking-[-0.5px]">
           Meal details

@@ -19,11 +19,13 @@ import {
 import { computeTargets } from "@/lib/targets";
 import { computeDailyReport } from "@/lib/report";
 import { getWeekCalendarData } from "@/lib/week";
+import { usualSlotsOrDefault, suggestedSlotNow } from "@/lib/slots";
 import { Screen } from "@/components/ui/Screen";
 import { Label } from "@/components/ui/Label";
 import { Card } from "@/components/ui/Card";
 import { ReportView } from "@/components/ReportView";
 import { WeekCalendar } from "@/components/WeekCalendar";
+import { TesterNavShell } from "@/components/nav/TesterNavBar";
 import Link from "next/link";
 
 export default async function ReportPage({
@@ -50,6 +52,14 @@ export default async function ReportPage({
   const hasPrev = Boolean(earliestDate && prevDate >= earliestDate);
   const hasNext = nextDate <= today;
   const weekData = await getWeekCalendarData(tester);
+  const usualSlugs = usualSlotsOrDefault(tester.usualSlots);
+  const todaysSkippedForNav = await listSkippedMealsForDate(tester.id, today);
+  const suggestedSlot = suggestedSlotNow({
+    minutesSinceMidnight: minutesSinceMidnightIST(),
+    usualSlugs,
+    skippedSlugsToday: todaysSkippedForNav.map((s) => s.slot),
+  });
+  const snapHref = `/log/${suggestedSlot}?suggested=1`;
 
   let unlocked = !isToday;
   if (isToday) {
@@ -63,6 +73,7 @@ export default async function ReportPage({
 
   if (!unlocked) {
     return (
+      <TesterNavShell active="week" snapHref={snapHref} weekBadge={false}>
       <Screen>
         <div className="pt-2">
           <Label>Report</Label>
@@ -77,6 +88,7 @@ export default async function ReportPage({
           Back to Today
         </Link>
       </Screen>
+      </TesterNavShell>
     );
   }
 
@@ -96,6 +108,7 @@ export default async function ReportPage({
   const dinnerSkipped = skippedRows.some((s) => s.slot === "dinner");
   if (isToday && !dinnerLogged && !dinnerSkipped) {
     return (
+      <TesterNavShell active="week" snapHref={snapHref} weekBadge={false}>
       <Screen>
         <div className="pt-2">
           <Label>Report · {date}</Label>
@@ -119,6 +132,7 @@ export default async function ReportPage({
           </div>
         </Card>
       </Screen>
+      </TesterNavShell>
     );
   }
 
@@ -136,6 +150,7 @@ export default async function ReportPage({
   });
 
   return (
+    <TesterNavShell active="week" snapHref={snapHref} weekBadge={false}>
     <Screen>
       <div className="pt-2">
         <Label>Report · {date}{isPracticeDay ? " (Practice)" : ""}</Label>
@@ -175,5 +190,6 @@ export default async function ReportPage({
         Back to Today
       </Link>
     </Screen>
+    </TesterNavShell>
   );
 }

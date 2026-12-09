@@ -1,14 +1,16 @@
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { getTesterToken } from "@/lib/auth";
-import { getTesterByToken } from "@/lib/data";
+import { getTesterByToken, listSkippedMealsForDate } from "@/lib/data";
+import { todayIST, minutesSinceMidnightIST } from "@/lib/date";
 import { Screen } from "@/components/ui/Screen";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { ALPHA_BETA_LINE } from "@/lib/report";
 import { DeleteMyDataButton } from "@/components/DeleteMyDataButton";
 import { UsualMealsCard } from "@/components/UsualMealsCard";
-import { usualSlotsOrDefault } from "@/lib/slots";
+import { HomeScreenHelpCard } from "@/components/HomeScreenHelpCard";
+import { usualSlotsOrDefault, suggestedSlotNow } from "@/lib/slots";
+import { TesterNavShell } from "@/components/nav/TesterNavBar";
 
 export default async function AboutPage() {
   const token = await getTesterToken();
@@ -17,11 +19,30 @@ export default async function AboutPage() {
   if (!tester) redirect("/link-needed");
   if (tester.status === "paused") redirect("/paused");
 
+  const usualSlugs = usualSlotsOrDefault(tester.usualSlots);
+  const today = todayIST();
+  const todaysSkipped = await listSkippedMealsForDate(tester.id, today);
+  const suggestedSlot = suggestedSlotNow({
+    minutesSinceMidnight: minutesSinceMidnightIST(),
+    usualSlugs,
+    skippedSlugsToday: todaysSkipped.map((s) => s.slot),
+  });
+  const targets = tester.targets as {
+    calories: number;
+    protein_g: number;
+    fibre_g: number;
+    water_ml: number;
+  } | null;
+
   return (
+    <TesterNavShell active="me" snapHref={`/log/${suggestedSlot}?suggested=1`} weekBadge={false}>
     <Screen>
-      <div className="pt-2">
-        <Label>About</Label>
-        <h1 className="text-[26px] font-bold tracking-[-0.5px]">ThaliLens Alpha</h1>
+      <div>
+        <Label>Me</Label>
+        <h1 className="text-[26px] font-bold tracking-[-0.5px]">
+          {tester.firstName}
+          {tester.ageBand && <span className="text-ink-2 font-normal"> · {tester.ageBand}</span>}
+        </h1>
       </div>
 
       <Card>
@@ -40,7 +61,36 @@ export default async function AboutPage() {
 
       <Card>
         <h2 className="text-[17px] font-semibold mb-2">My usual meals</h2>
-        <UsualMealsCard initialUsualSlots={usualSlotsOrDefault(tester.usualSlots)} />
+        <UsualMealsCard initialUsualSlots={usualSlugs} />
+      </Card>
+
+      {targets && (
+        <Card>
+          <h2 className="text-[17px] font-semibold mb-3">My targets</h2>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-[13px] text-ink-2">Calories</p>
+              <p className="text-[22px] font-bold text-green">~{targets.calories.toLocaleString()}</p>
+            </div>
+            <div>
+              <p className="text-[13px] text-ink-2">Protein</p>
+              <p className="text-[22px] font-bold text-green">{targets.protein_g} g</p>
+            </div>
+            <div>
+              <p className="text-[13px] text-ink-2">Fibre</p>
+              <p className="text-[22px] font-bold text-green">{targets.fibre_g} g</p>
+            </div>
+            <div>
+              <p className="text-[13px] text-ink-2">Water</p>
+              <p className="text-[22px] font-bold text-green">{(targets.water_ml / 1000).toLocaleString()} L</p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <Card>
+        <h2 className="text-[17px] font-semibold mb-2">Add ThaliLens to your home screen</h2>
+        <HomeScreenHelpCard />
       </Card>
 
       <Card>
@@ -59,10 +109,7 @@ export default async function AboutPage() {
       </Card>
 
       <p className="text-[13px] text-ink-2 text-center">{ALPHA_BETA_LINE}</p>
-
-      <Link href="/today" className="text-[15px] text-green font-semibold underline self-start">
-        Back to Today
-      </Link>
     </Screen>
+    </TesterNavShell>
   );
 }

@@ -30,3 +30,33 @@ export const SKIP_REASONS = [
   "I usually don't have this meal",
   "Ate but can't recall",
 ] as const;
+
+// Navigation's Snap button (SPEC.md Navigation section): suggests a slot
+// from the time of day, skipping any slot the tester has already skipped
+// today or that isn't one of their usual meals — picking the next usual,
+// not-yet-skipped slot in B/L/S/D/Dr order instead.
+export function slotFromTimeOfDay(minutesSinceMidnight: number): SlotSlug {
+  if (minutesSinceMidnight < 11 * 60) return "breakfast";
+  if (minutesSinceMidnight < 16 * 60) return "lunch";
+  if (minutesSinceMidnight < 19 * 60) return "evening-snack";
+  return "dinner";
+}
+
+export function suggestedSlotNow(params: {
+  minutesSinceMidnight: number;
+  usualSlugs: string[];
+  skippedSlugsToday: string[];
+}): SlotSlug {
+  const { minutesSinceMidnight, usualSlugs, skippedSlugsToday } = params;
+  const timeSlot = slotFromTimeOfDay(minutesSinceMidnight);
+  const isUsable = (slug: string) => usualSlugs.includes(slug) && !skippedSlugsToday.includes(slug);
+
+  if (isUsable(timeSlot)) return timeSlot;
+
+  const startIdx = SLOTS.findIndex((s) => s.slug === timeSlot);
+  for (let i = 1; i <= SLOTS.length; i++) {
+    const candidate = SLOTS[(startIdx + i) % SLOTS.length];
+    if (isUsable(candidate.slug)) return candidate.slug;
+  }
+  return timeSlot;
+}
