@@ -25,14 +25,18 @@ import {
   surveyDateFor,
   yesterdayIST,
   lateWindowOpenNow,
+  reportUnlockMinutesIST,
 } from "@/lib/date";
 import { formatLongDate } from "@/lib/format";
 import { SLOTS, usualSlotsOrDefault } from "@/lib/slots";
+import { computeTargets } from "@/lib/targets";
+import { getWeekCalendarData } from "@/lib/week";
 import { Screen } from "@/components/ui/Screen";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { AlphaBadge } from "@/components/ui/AlphaBadge";
 import { MealSlotCard } from "@/components/MealSlotCard";
+import { WeekCalendar } from "@/components/WeekCalendar";
 import { WaterCard } from "@/components/WaterCard";
 import { ActivityCard } from "@/components/ActivityCard";
 import { FinishDayButton } from "@/components/FinishDayButton";
@@ -74,6 +78,11 @@ export default async function TodayPage({
   const dayStatus = await getDayStatus(tester.id, today);
   const todaysActivities = await listActivitiesForDate(tester.id, today);
   const targets = tester.targets as Record<string, number> | null;
+  const weekData = await getWeekCalendarData(tester);
+  const reportTargets =
+    (tester.targets as { calories: number; protein_g: number } | null) ?? computeTargets(tester.sex, tester.goal);
+  const todayReportUnlocked =
+    minutesSinceMidnightIST() >= reportUnlockMinutesIST() || Boolean(dayStatus?.finishedEarly);
 
   // Yesterday window (late logging, SPEC.md): the switch only ever shows
   // when it's still possible to act on yesterday, and only the meal-slot
@@ -166,6 +175,19 @@ export default async function TodayPage({
           )}
         </div>
       </div>
+
+      {weekData && (
+        <WeekCalendar
+          tiles={weekData.tiles}
+          practiceTiles={weekData.practiceTiles}
+          dayLabel={weekData.dayLabel}
+          dateRangeLabel={weekData.dateRangeLabel}
+          title={weekData.title}
+          targets={reportTargets}
+          todayReportUnlocked={todayReportUnlocked}
+          showWeekSummaryLink={weekData.showWeekSummaryLink}
+        />
+      )}
 
       {(needsWhatsapp || needsAgeBand) && (
         <MissingContactInfoCard needsWhatsapp={needsWhatsapp} needsAgeBand={needsAgeBand} />

@@ -865,6 +865,17 @@ export async function listSkippedMealsForDate(testerId: string, date: string) {
     .where(and(eq(skippedMeals.testerId, testerId), eq(skippedMeals.date, date)));
 }
 
+// Used by the week calendar (Today and the report page) to get a whole
+// week's skips in one query instead of one per tile.
+export async function listSkippedMealsForDateRange(testerId: string, fromDate: string, toDate: string) {
+  return db
+    .select()
+    .from(skippedMeals)
+    .where(
+      and(eq(skippedMeals.testerId, testerId), gte(skippedMeals.date, fromDate), lte(skippedMeals.date, toDate))
+    );
+}
+
 export async function listAllSkippedMeals() {
   return db.select().from(skippedMeals);
 }

@@ -1,6 +1,6 @@
 # ThaliLens Alpha: build spec for Claude Code
 
-Version 0.16, 9 December 2026 (late logging, skipping meals, fasting days, and "my usual meals" — see T3, T7, section 6, A2 and A8; `/join` optional fields and an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.17, 9 December 2026 (a "Your week" calendar on Today and the report page, previous/next day on the report page, a week summary after day 7, and the same calendar in A7; plus late logging, skipping meals, fasting days, "my usual meals", and `/join` optional fields with an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
 ## 1. What this is
 
@@ -169,6 +169,8 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 
 **My usual meals.** Set in T2 setup and editable in T9 About: which of the five slots the tester normally has (default all five, so most testers never need to change anything). Slots outside a tester's usual meals are hidden from Today by default and never count as missed anywhere (Today, reports, board, digest, results).
 
+**Your week card.** Just below the header, a card showing the tester's 7 days from `start_date` as 7 tiles in one row (also shown on T7, section 4). Each tile: weekday, date, and one of — calories for that day (about X, rounded to 50), `Fast` on a fasting day, or `Today` for the current day. Under the number, one dot per usual meal slot in B/L/S/D/Dr order (only usual slots): filled green `#0F6E56` logged, amber `#BA7517` added late, a short grey dash skipped, hollow missed, dashed not yet (today only). Future days are greyed out and not tappable. Tapping a tile selects it and shows calories and protein against target, one line on meals (for example `Dinner added late` or `Fasting day noted`), and an `Open report` button — for today, `Report locked until 9:30 PM` plus `Finish my day` until the report unlocks. Header: `Your week`, `Day N of 7`, and the date range; a tester with days before `start_date` (practice) gets a `‹ Practice days` link showing those the same way. After day 7 the title becomes `Your 7 days` and a `See your week summary` button opens a page with average calories and protein, best and weakest meal slot, and days logged.
+
 ### T4 Snap and estimate
 - Choose slot (preselected from the card tapped), then open the camera with a file input (`accept="image/*" capture="environment"`), also allowing a pick from the gallery (a separate control with no `capture` attribute, so mobile browsers offer the photo library rather than forcing the camera).
 - Optional note field: `Anything the photo can't show? For example, cooked in ghee.`
@@ -200,7 +202,8 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Flag any day over 240 minutes as a likely typo.
 
 ### T7 Daily report
-- Available after 21:30 IST or after `Finish my day`. Computed by rules, no model call needed. A tester may view their own earlier report days back to their own `start_date` via `?date=`, never a future date and never another tester's.
+- Available after 21:30 IST or after `Finish my day`. Computed by rules, no model call needed. A tester may view their own earlier report days back to their own `start_date` via `?date=`, never a future date and never another tester's — or back into their own practice days, where any exist.
+- The same "Your week" card as T3 sits above the report, so a tester can jump straight to another day from here. `‹ Previous day` and `Next day ›` buttons below the header move one day at a time, bounded the same way (never past, never future), with practice days marked `Practice`.
 - At 21:30, if today's dinner is neither logged nor skipped, the report leads with `Dinner not logged yet. Add it or mark it skipped?` (both actions offered) instead of the summary below.
 - Lines:
   - `Eaten: about X kcal` (sum of best estimates, rounded to 50), with the range below.
@@ -258,7 +261,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
   - **Pass mark 1 (logging habit):** days with at least one same-day photo entry, out of 7 — a day the tester marked fasting is excused and comes out of the 7-day count entirely. A second figure, including late entries, is shown only for comparison.
   - **Pass mark 3 (meal drop-off):** uses only each tester's own usual meal slots; a skipped slot is excused from the rate, not counted as missed. Shows the skip-reason breakdown per slot.
   - Also shown: late entries per tester and per slot, and fasting days per tester.
-- **A7 Tester reports:** pick a date, see every tester's daily report exactly as the tester saw it (same component, same tips, same wording), with a marker if the tester has not opened it yet. Lets the founder check tips and numbers before testers notice problems.
+- **A7 Tester reports:** pick a date, see every tester's daily report exactly as the tester saw it (same component, same tips, same wording), with a marker if the tester has not opened it yet, plus the same "Your week" calendar per tester (tapping a tile re-filters the page to that date) and `‹ Previous day` / `Next day ›` buttons next to the date filter. Lets the founder check tips and numbers before testers notice problems.
 - **A8 Nightly digest email:** one email to `DIGEST_TO` every night from `TEST_WINDOW_START` (11 December) through one day past `TEST_WINDOW_END` (so through 1 January), covering every tester's own day-8 survey nudge however late they joined.
   - **Trigger:** a Vercel Cron job calling `/api/cron/digest` with `CRON_SECRET`, checked only via the `Authorization: Bearer` header, never a query parameter. Schedule `0 16 * * *` (UTC), which is 21:30 IST; on the Vercel Hobby plan the job can run any time within that hour, so it arrives between 21:30 and 22:30 IST. The endpoint must not send twice for the same date (store sent dates in `digest_log`), and exits without sending outside the window above.
   - **Sending:** Resend, from its default sender address, to `DIGEST_TO` only. Plain, readable HTML email; no tracking pixels.
@@ -411,6 +414,10 @@ The stored/displayed shape, after the app calculates calories and macros from `c
 - At 21:30 with dinner neither logged nor skipped, the report leads with the prompt before the summary.
 - The board and digest show the four slot states correctly, and the digest's nudge list skips a fasting or all-skipped tester.
 - `/join?src=test` records a page view with that `src`, a signup with `signups.src = "test"`, and the funnel counter (overall and per-src) in A9 matches.
+- The week calendar on Today and the report page shows the right dot for a logged, late, skipped and fasting day, using the admin date override to check more than one day at once; a tester with practice days can open `‹ Practice days` and see those too.
+- Previous/next day on the report page never goes past today or before the tester's earliest practice day, and marks practice days `Practice`.
+- After a tester's day 7, the card title becomes `Your 7 days` and `See your week summary` shows correct averages, best/weakest slot and days logged.
+- A7 shows the same week calendar per tester, and its previous/next day buttons move the whole page's date filter.
 
 ## 12. Reminders (beta and real app, not in the alpha)
 

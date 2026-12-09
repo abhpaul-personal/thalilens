@@ -9,9 +9,11 @@ import {
 import { todayIST, addDaysIST } from "@/lib/date";
 import { computeTargets } from "@/lib/targets";
 import { computeDailyReport } from "@/lib/report";
+import { getWeekCalendarData } from "@/lib/week";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { ReportView } from "@/components/ReportView";
+import { WeekCalendar } from "@/components/WeekCalendar";
 
 export const dynamic = "force-dynamic";
 
@@ -49,9 +51,14 @@ export default async function AdminReportsPage({
         hasActivityToday: activities.length > 0,
         hasActivityYesterday: yesterdayActivities.length > 0,
       });
-      return { tester: t, report, viewed: Boolean(dayStatus?.reportViewedAt) };
+      const weekData = await getWeekCalendarData(t);
+      return { tester: t, report, viewed: Boolean(dayStatus?.reportViewedAt), weekData, targets };
     })
   );
+
+  const prevDate = addDaysIST(date, -1);
+  const nextDate = addDaysIST(date, 1);
+  const hasNext = nextDate <= today;
 
   return (
     <main className="min-h-screen bg-bg">
@@ -84,9 +91,19 @@ export default async function AdminReportsPage({
               Filter
             </button>
           </form>
+          <div className="flex justify-between mt-3">
+            <Link href={`/admin/reports?date=${prevDate}`} className="text-[14px] text-green font-semibold underline">
+              ‹ Previous day
+            </Link>
+            {hasNext && (
+              <Link href={`/admin/reports?date=${nextDate}`} className="text-[14px] text-green font-semibold underline">
+                Next day ›
+              </Link>
+            )}
+          </div>
         </Card>
 
-        {reports.map(({ tester, report, viewed }) => (
+        {reports.map(({ tester, report, viewed, weekData, targets }) => (
           <div key={tester.id} className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
               <h2 className="text-[17px] font-bold">
@@ -96,6 +113,19 @@ export default async function AdminReportsPage({
                 {viewed ? "Viewed" : "Not yet opened"}
               </span>
             </div>
+            {weekData && (
+              <WeekCalendar
+                tiles={weekData.tiles}
+                practiceTiles={weekData.practiceTiles}
+                dayLabel={weekData.dayLabel}
+                dateRangeLabel={weekData.dateRangeLabel}
+                title={weekData.title}
+                targets={targets}
+                todayReportUnlocked={true}
+                showWeekSummaryLink={false}
+                reportHref={(d) => `/admin/reports?date=${d}`}
+              />
+            )}
             <ReportView report={report} testerFirstName={tester.firstName} showShare={false} />
           </div>
         ))}

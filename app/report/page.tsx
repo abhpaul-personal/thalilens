@@ -14,13 +14,16 @@ import {
   clampToOwnTestDate,
   minutesSinceMidnightIST,
   reportUnlockMinutesIST,
+  toIstDateString,
 } from "@/lib/date";
 import { computeTargets } from "@/lib/targets";
 import { computeDailyReport } from "@/lib/report";
+import { getWeekCalendarData } from "@/lib/week";
 import { Screen } from "@/components/ui/Screen";
 import { Label } from "@/components/ui/Label";
 import { Card } from "@/components/ui/Card";
 import { ReportView } from "@/components/ReportView";
+import { WeekCalendar } from "@/components/WeekCalendar";
 import Link from "next/link";
 
 export default async function ReportPage({
@@ -36,8 +39,17 @@ export default async function ReportPage({
   if (!tester) redirect("/link-needed");
   if (tester.status === "paused") redirect("/paused");
 
-  const date = clampToOwnTestDate(tester.startDate, rawDate);
-  const isToday = date === todayIST();
+  const today = todayIST();
+  const createdDate = toIstDateString(tester.createdAt);
+  const earliestDate = tester.startDate && createdDate < tester.startDate ? createdDate : tester.startDate;
+  const date = clampToOwnTestDate(tester.startDate, rawDate, earliestDate);
+  const isToday = date === today;
+  const isPracticeDay = Boolean(tester.startDate && date < tester.startDate);
+  const prevDate = addDaysIST(date, -1);
+  const nextDate = addDaysIST(date, 1);
+  const hasPrev = Boolean(earliestDate && prevDate >= earliestDate);
+  const hasNext = nextDate <= today;
+  const weekData = await getWeekCalendarData(tester);
 
   let unlocked = !isToday;
   if (isToday) {
@@ -126,9 +138,38 @@ export default async function ReportPage({
   return (
     <Screen>
       <div className="pt-2">
-        <Label>Report · {date}</Label>
+        <Label>Report · {date}{isPracticeDay ? " (Practice)" : ""}</Label>
         <h1 className="text-[26px] font-bold tracking-[-0.5px]">Your day</h1>
       </div>
+
+      <div className="flex items-center justify-between">
+        {hasPrev ? (
+          <Link href={`/report?date=${prevDate}`} className="text-[14px] text-green font-semibold underline">
+            ‹ Previous day
+          </Link>
+        ) : (
+          <span />
+        )}
+        {hasNext && (
+          <Link href={`/report?date=${nextDate}`} className="text-[14px] text-green font-semibold underline">
+            Next day ›
+          </Link>
+        )}
+      </div>
+
+      {weekData && (
+        <WeekCalendar
+          tiles={weekData.tiles}
+          practiceTiles={weekData.practiceTiles}
+          dayLabel={weekData.dayLabel}
+          dateRangeLabel={weekData.dateRangeLabel}
+          title={weekData.title}
+          targets={targets}
+          todayReportUnlocked={unlocked}
+          showWeekSummaryLink={weekData.showWeekSummaryLink}
+        />
+      )}
+
       <ReportView report={report} testerFirstName={tester.firstName} />
       <Link href="/today" className="text-[15px] text-green font-semibold underline self-start">
         Back to Today

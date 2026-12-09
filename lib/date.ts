@@ -2,10 +2,13 @@ const IST_OFFSET_MIN = 5 * 60 + 30;
 
 // Returns today's date as YYYY-MM-DD in Asia/Kolkata, independent of server timezone.
 export function todayIST(): string {
-  const now = new Date();
-  const istMs = now.getTime() + IST_OFFSET_MIN * 60 * 1000;
-  const ist = new Date(istMs);
-  return ist.toISOString().slice(0, 10);
+  return toIstDateString(new Date());
+}
+
+// Any JS Date (e.g. a timestamp column) as YYYY-MM-DD in Asia/Kolkata.
+export function toIstDateString(d: Date): string {
+  const istMs = d.getTime() + IST_OFFSET_MIN * 60 * 1000;
+  return new Date(istMs).toISOString().slice(0, 10);
 }
 
 function daysBetween(a: string, b: string): number {
@@ -151,11 +154,18 @@ export function surveyDateFor(startDate: string): string {
 // A tester may only view their own earlier days within their own window
 // (never a future date, never before their own start — ownership itself is
 // enforced by always scoping queries to the signed-in tester's id, this
-// just bounds the date).
-export function clampToOwnTestDate(startDate: string | null, dateStr: string | undefined): string {
+// just bounds the date). `earliestDate`, when given (the week calendar's
+// practice-days range), loosens the floor below `startDate` so practice
+// days can be viewed too — it's still never a future date.
+export function clampToOwnTestDate(
+  startDate: string | null,
+  dateStr: string | undefined,
+  earliestDate?: string | null
+): string {
   const today = todayIST();
   if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return today;
   if (dateStr > today) return today;
-  if (startDate && dateStr < startDate) return today;
+  const floor = earliestDate && (!startDate || earliestDate < startDate) ? earliestDate : startDate;
+  if (floor && dateStr < floor) return today;
   return dateStr;
 }
