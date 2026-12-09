@@ -123,7 +123,7 @@ export default async function AdminReportsPage({
                 targets={targets}
                 todayReportUnlocked={true}
                 showWeekSummaryLink={false}
-                reportHref={(d) => `/admin/reports?date=${d}`}
+                reportBasePath="/admin/reports"
               />
             )}
             <ReportView report={report} testerFirstName={tester.firstName} showShare={false} />

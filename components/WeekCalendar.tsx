@@ -31,7 +31,7 @@ export function WeekCalendar({
   targets,
   todayReportUnlocked,
   showWeekSummaryLink,
-  reportHref,
+  reportBasePath,
 }: {
   tiles: WeekTile[];
   practiceTiles: WeekTile[];
@@ -43,7 +43,9 @@ export function WeekCalendar({
   showWeekSummaryLink: boolean;
   // Lets admin (A7) point tile taps at its own date-filtered page instead
   // of the tester-only /report route. Defaults to the tester's own report.
-  reportHref?: (date: string) => string;
+  // A plain path, not a callback — a function prop can't cross the
+  // server/client boundary (this is a "use client" component).
+  reportBasePath?: string;
 }) {
   const [showPractice, setShowPractice] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
@@ -120,14 +122,14 @@ export function WeekCalendar({
             </span>
           </div>
           <p className="text-[14px] text-ink-2">{selected.summaryLine}</p>
-          {selected.isToday && !reportHref && !todayReportUnlocked ? (
+          {selected.isToday && !reportBasePath && !todayReportUnlocked ? (
             <div className="flex items-center gap-3">
               <span className="text-[13px] text-ink-2">Report locked until 9:30 PM</span>
               <FinishDayButton />
             </div>
           ) : (
             <Link
-              href={reportHref ? reportHref(selected.date) : `/report?date=${selected.date}`}
+              href={`${reportBasePath ?? "/report"}?date=${selected.date}`}
               className="text-[14px] text-green font-semibold underline self-start"
             >
               Open report{selected.isPractice ? " (practice)" : ""}
