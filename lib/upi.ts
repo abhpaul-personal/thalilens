@@ -22,9 +22,13 @@ export function upiId(): string | null {
 }
 
 // Falls back to null if the env var isn't set yet, same as upiPaymentLink —
-// the /about page then shows plain text instead of a broken link.
+// the /about page then shows plain text instead of a broken link. Accepts
+// either a bare 10-digit number or one already carrying the 91 country code
+// (with or without a leading +), so a wa.me link never ends up double-prefixed.
 export function adminWhatsAppLink(): string | null {
-  const number = process.env.ADMIN_WHATSAPP_NUMBER;
-  if (!number) return null;
-  return `https://wa.me/91${number}`;
+  const raw = process.env.ADMIN_WHATSAPP_NUMBER;
+  if (!raw) return null;
+  const digits = raw.replace(/\D/g, "");
+  const withCountryCode = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${withCountryCode}`;
 }
