@@ -11,6 +11,7 @@ import { UsualMealsCard } from "@/components/UsualMealsCard";
 import { HomeScreenHelpCard } from "@/components/HomeScreenHelpCard";
 import { usualSlotsOrDefault, suggestedSlotNow } from "@/lib/slots";
 import { TesterNavShell } from "@/components/nav/TesterNavBar";
+import { adminWhatsAppLink } from "@/lib/upi";
 
 export default async function AboutPage() {
   const token = await getTesterToken();
@@ -95,7 +96,18 @@ export default async function AboutPage() {
 
       <Card>
         <h2 className="text-[17px] font-semibold mb-2">Questions or problems</h2>
-        <p className="text-[15px] text-ink-2">Message Abhijit on WhatsApp any time.</p>
+        {adminWhatsAppLink() ? (
+          <a
+            href={adminWhatsAppLink()!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[15px] text-green font-semibold underline"
+          >
+            Message Abhijit on WhatsApp any time.
+          </a>
+        ) : (
+          <p className="text-[15px] text-ink-2">Message Abhijit on WhatsApp any time.</p>
+        )}
       </Card>
 
       <Card>

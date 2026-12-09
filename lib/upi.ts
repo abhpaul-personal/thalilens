@@ -20,3 +20,11 @@ export function upiPaymentLink(): string | null {
 export function upiId(): string | null {
   return process.env.UPI_ID || null;
 }
+
+// Falls back to null if the env var isn't set yet, same as upiPaymentLink —
+// the /about page then shows plain text instead of a broken link.
+export function adminWhatsAppLink(): string | null {
+  const number = process.env.ADMIN_WHATSAPP_NUMBER;
+  if (!number) return null;
+  return `https://wa.me/91${number}`;
+}

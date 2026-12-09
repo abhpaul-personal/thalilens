@@ -83,6 +83,8 @@ Reference: `design/navigation-mockup.html` and SPEC.md section 3c.
 
 As of this update, `REPORT_TIME` is now read by the code (`lib/date.ts`, default `21:30` if unset) — if you want a different report-unlock time, set it; otherwise no action needed there.
 
+- [ ] Add `ADMIN_WHATSAPP_NUMBER` (your 10-digit number, no country code) — until it's set, the "Message Abhijit on WhatsApp" line on `/about` shows as plain text instead of a tappable link.
+
 You said you'd tidy the rest yourself:
 - [ ] Deleted `TEST_START` and `TEST_END` (stale — the code reads `TEST_WINDOW_START`/`TEST_WINDOW_END` instead, so these never did anything).
 - [ ] Added `MODEL_PROVIDER=anthropic`.
