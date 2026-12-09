@@ -5,13 +5,7 @@ import { usePathname } from "next/navigation";
 import { LayoutGrid, UserPlus, FileText, MoreHorizontal } from "lucide-react";
 import clsx from "@/lib/clsx";
 import { Logo } from "@/components/ui/Logo";
-
-type Badges = {
-  newSignups: number;
-  dinnerChecksWaiting: number;
-  depositsWaiting: number;
-  requestsOpen: number;
-};
+import { GROUPS, type Badges } from "@/lib/adminNavItems";
 
 function Badge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -22,46 +16,10 @@ function Badge({ count }: { count: number }) {
   );
 }
 
-const GROUPS: { label: string; items: { label: string; href: string; badge?: keyof Badges }[] }[] = [
-  {
-    label: "Daily",
-    items: [
-      { label: "Board", href: "/admin/board" },
-      { label: "Sign-ups", href: "/admin/signups", badge: "newSignups" },
-      { label: "Tester reports", href: "/admin/reports" },
-    ],
-  },
-  {
-    label: "Checks",
-    items: [
-      { label: "Dinner checks", href: "/admin/dinner-checks", badge: "dinnerChecksWaiting" },
-      { label: "Deposits", href: "/admin/deposits", badge: "depositsWaiting" },
-      { label: "Spot checks", href: "/admin/spot-checks" },
-    ],
-  },
-  {
-    label: "Overview",
-    items: [
-      { label: "Results", href: "/admin/results" },
-      { label: "Testers", href: "/admin" },
-      { label: "Requests", href: "/admin/requests", badge: "requestsOpen" },
-    ],
-  },
-];
-
 const MOBILE_TABS: { label: string; href: string; icon: typeof LayoutGrid; badge?: keyof Badges }[] = [
   { label: "Board", href: "/admin/board", icon: LayoutGrid },
   { label: "Sign-ups", href: "/admin/signups", icon: UserPlus, badge: "newSignups" },
   { label: "Reports", href: "/admin/reports", icon: FileText },
-];
-
-const MORE_ITEMS = [
-  { label: "Dinner checks", href: "/admin/dinner-checks", badge: "dinnerChecksWaiting" as const },
-  { label: "Deposits", href: "/admin/deposits", badge: "depositsWaiting" as const },
-  { label: "Spot checks", href: "/admin/spot-checks" },
-  { label: "Results", href: "/admin/results" },
-  { label: "Testers", href: "/admin" },
-  { label: "Requests", href: "/admin/requests", badge: "requestsOpen" as const },
 ];
 
 export function AdminNav({ badges, children }: { badges: Badges; children: React.ReactNode }) {
@@ -146,6 +104,3 @@ export function AdminNav({ badges, children }: { badges: Badges; children: React
     </div>
   );
 }
-
-export { MORE_ITEMS };
-export type { Badges };

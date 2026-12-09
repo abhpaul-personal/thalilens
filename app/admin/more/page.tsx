@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getAdminBadgeCounts } from "@/lib/data";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
-import { MORE_ITEMS, type Badges } from "@/components/nav/AdminNav";
+import { MORE_ITEMS, type Badges } from "@/lib/adminNavItems";
 
 export const dynamic = "force-dynamic";
 
