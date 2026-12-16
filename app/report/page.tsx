@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { getTesterToken, isAdminSession } from "@/lib/auth";
+import { getTesterToken } from "@/lib/auth";
 import {
   getTesterByToken,
   listMealsForDate,
@@ -8,14 +8,7 @@ import {
   markReportViewed,
   listSkippedMealsForDate,
 } from "@/lib/data";
-import {
-  todayIST,
-  addDaysIST,
-  clampToOwnTestDate,
-  minutesSinceMidnightIST,
-  reportUnlockMinutesIST,
-  toIstDateString,
-} from "@/lib/date";
+import { todayIST, addDaysIST, clampToOwnTestDate, minutesSinceMidnightIST } from "@/lib/date";
 import { computeTargets } from "@/lib/targets";
 import { computeDailyReport } from "@/lib/report";
 import { getWeekCalendarData } from "@/lib/week";
@@ -31,9 +24,9 @@ import Link from "next/link";
 export default async function ReportPage({
   searchParams,
 }: {
-  searchParams: Promise<{ date?: string; testAfter2130?: string }>;
+  searchParams: Promise<{ date?: string }>;
 }) {
-  const { date: rawDate, testAfter2130 } = await searchParams;
+  const { date: rawDate } = await searchParams;
 
   const token = await getTesterToken();
   if (!token) redirect("/link-needed");
@@ -42,14 +35,11 @@ export default async function ReportPage({
   if (tester.status === "paused") redirect("/paused");
 
   const today = todayIST();
-  const createdDate = toIstDateString(tester.createdAt);
-  const earliestDate = tester.startDate && createdDate < tester.startDate ? createdDate : tester.startDate;
-  const date = clampToOwnTestDate(tester.startDate, rawDate, earliestDate);
+  const date = clampToOwnTestDate(tester.startDate, rawDate);
   const isToday = date === today;
-  const isPracticeDay = Boolean(tester.startDate && date < tester.startDate);
   const prevDate = addDaysIST(date, -1);
   const nextDate = addDaysIST(date, 1);
-  const hasPrev = Boolean(earliestDate && prevDate >= earliestDate);
+  const hasPrev = Boolean(tester.startDate && prevDate >= tester.startDate);
   const hasNext = nextDate <= today;
   const weekData = await getWeekCalendarData(tester);
   const usualSlugs = usualSlotsOrDefault(tester.usualSlots);
@@ -60,37 +50,6 @@ export default async function ReportPage({
     skippedSlugsToday: todaysSkippedForNav.map((s) => s.slot),
   });
   const snapHref = `/log/${suggestedSlot}?suggested=1`;
-
-  let unlocked = !isToday;
-  if (isToday) {
-    const dayStatus = await getDayStatus(tester.id, date);
-    const isAdmin = await isAdminSession();
-    unlocked =
-      minutesSinceMidnightIST() >= reportUnlockMinutesIST() ||
-      Boolean(dayStatus?.finishedEarly) ||
-      (isAdmin && testAfter2130 === "1");
-  }
-
-  if (!unlocked) {
-    return (
-      <TesterNavShell active="week" snapHref={snapHref} weekBadge={false}>
-      <Screen>
-        <div className="pt-2">
-          <Label>Report</Label>
-          <h1 className="text-[26px] font-bold tracking-[-0.5px]">Not ready yet</h1>
-        </div>
-        <Card>
-          <p className="text-[15px] text-ink-2">
-            Your report is ready at 9:30 PM, or tap &quot;Finish my day&quot; on Today to see it sooner.
-          </p>
-        </Card>
-        <Link href="/today" className="text-[15px] text-green font-semibold underline self-start">
-          Back to Today
-        </Link>
-      </Screen>
-      </TesterNavShell>
-    );
-  }
 
   const [mealRows, activityRows, yesterdayActivities, dayStatus, skippedRows] = await Promise.all([
     listMealsForDate(tester.id, date),
@@ -153,7 +112,7 @@ export default async function ReportPage({
     <TesterNavShell active="week" snapHref={snapHref} weekBadge={false}>
     <Screen>
       <div className="pt-2">
-        <Label>Report · {date}{isPracticeDay ? " (Practice)" : ""}</Label>
+        <Label>Report · {date}</Label>
         <h1 className="text-[26px] font-bold tracking-[-0.5px]">Your day</h1>
       </div>
 
@@ -175,13 +134,10 @@ export default async function ReportPage({
       {weekData && (
         <WeekCalendar
           tiles={weekData.tiles}
-          practiceTiles={weekData.practiceTiles}
           dayLabel={weekData.dayLabel}
           dateRangeLabel={weekData.dateRangeLabel}
           title={weekData.title}
           targets={targets}
-          todayReportUnlocked={unlocked}
-          showWeekSummaryLink={weekData.showWeekSummaryLink}
         />
       )}
 

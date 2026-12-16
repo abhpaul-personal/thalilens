@@ -2,7 +2,7 @@ import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { Bar } from "@/components/ui/Bar";
 import type { DailyReport } from "@/lib/report";
-import { REPORT_FOOTER_LINE, ALPHA_BETA_LINE } from "@/lib/report";
+import { REPORT_FOOTER_LINE, DEMO_FOOTER_LINE } from "@/lib/report";
 import { ShareButton } from "@/components/ShareButton";
 
 export function ReportView({
@@ -110,7 +110,7 @@ export function ReportView({
       <p className="text-[12px] text-ink-2 text-center leading-snug">
         {REPORT_FOOTER_LINE}
         <br />
-        {ALPHA_BETA_LINE}
+        {DEMO_FOOTER_LINE}
       </p>
     </div>
   );

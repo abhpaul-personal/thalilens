@@ -116,13 +116,10 @@ export default async function AdminReportsPage({
             {weekData && (
               <WeekCalendar
                 tiles={weekData.tiles}
-                practiceTiles={weekData.practiceTiles}
                 dayLabel={weekData.dayLabel}
                 dateRangeLabel={weekData.dateRangeLabel}
                 title={weekData.title}
                 targets={targets}
-                todayReportUnlocked={true}
-                showWeekSummaryLink={false}
                 reportBasePath="/admin/reports"
               />
             )}

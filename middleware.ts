@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 const TESTER_COOKIE = "tl_tester_token";
 const ADMIN_COOKIE = "tl_admin_session";
 
-const TESTER_PROTECTED_PREFIXES = ["/consent", "/setup", "/today", "/report", "/about", "/log", "/week-summary"];
+const TESTER_PROTECTED_PREFIXES = ["/setup", "/today", "/report", "/about", "/log"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -32,12 +32,10 @@ export function middleware(req: NextRequest) {
 export const config = {
   matcher: [
     "/admin/:path*",
-    "/consent/:path*",
     "/setup/:path*",
     "/today/:path*",
     "/report/:path*",
     "/about/:path*",
     "/log/:path*",
-    "/week-summary/:path*",
   ],
 };

@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
-import { FinishDayButton } from "@/components/FinishDayButton";
 import type { WeekTile } from "@/lib/week";
 
 const DOT_COLOR: Record<WeekTile["dots"][number]["state"], string> = {
@@ -24,34 +23,26 @@ function Dot({ state }: { state: WeekTile["dots"][number]["state"] }) {
 
 export function WeekCalendar({
   tiles,
-  practiceTiles,
   dayLabel,
   dateRangeLabel,
   title,
   targets,
-  todayReportUnlocked,
-  showWeekSummaryLink,
   reportBasePath,
 }: {
   tiles: WeekTile[];
-  practiceTiles: WeekTile[];
   dayLabel: string;
   dateRangeLabel: string;
   title: string;
   targets: { calories: number; protein_g: number };
-  todayReportUnlocked: boolean;
-  showWeekSummaryLink: boolean;
   // Lets admin (A7) point tile taps at its own date-filtered page instead
   // of the tester-only /report route. Defaults to the tester's own report.
   // A plain path, not a callback — a function prop can't cross the
   // server/client boundary (this is a "use client" component).
   reportBasePath?: string;
 }) {
-  const [showPractice, setShowPractice] = useState(false);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
 
-  const visibleTiles = showPractice ? practiceTiles : tiles;
-  const selected = visibleTiles.find((t) => t.date === selectedDate) ?? null;
+  const selected = tiles.find((t) => t.date === selectedDate) ?? null;
 
   return (
     <Card>
@@ -62,22 +53,10 @@ export function WeekCalendar({
             {dayLabel} · {dateRangeLabel}
           </p>
         </div>
-        {practiceTiles.length > 0 && (
-          <button
-            type="button"
-            onClick={() => {
-              setShowPractice((v) => !v);
-              setSelectedDate(null);
-            }}
-            className="text-[13px] text-green font-semibold underline shrink-0"
-          >
-            {showPractice ? "Your week ›" : "‹ Practice days"}
-          </button>
-        )}
       </div>
 
       <div className="flex justify-between gap-1 mt-3">
-        {visibleTiles.map((tile) => (
+        {tiles.map((tile) => (
           <button
             key={tile.date}
             type="button"
@@ -122,29 +101,13 @@ export function WeekCalendar({
             </span>
           </div>
           <p className="text-[14px] text-ink-2">{selected.summaryLine}</p>
-          {selected.isToday && !reportBasePath && !todayReportUnlocked ? (
-            <div className="flex items-center gap-3">
-              <span className="text-[13px] text-ink-2">Report locked until 9:30 PM</span>
-              <FinishDayButton />
-            </div>
-          ) : (
-            <Link
-              href={`${reportBasePath ?? "/report"}?date=${selected.date}`}
-              className="text-[14px] text-green font-semibold underline self-start"
-            >
-              Open report{selected.isPractice ? " (practice)" : ""}
-            </Link>
-          )}
+          <Link
+            href={`${reportBasePath ?? "/report"}?date=${selected.date}`}
+            className="text-[14px] text-green font-semibold underline self-start"
+          >
+            Open report
+          </Link>
         </div>
-      )}
-
-      {showWeekSummaryLink && (
-        <Link
-          href="/week-summary"
-          className="mt-3 inline-block text-[13px] text-green font-semibold underline"
-        >
-          See your week summary
-        </Link>
       )}
     </Card>
   );

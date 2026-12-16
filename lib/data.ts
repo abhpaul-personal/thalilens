@@ -15,14 +15,12 @@ import {
   signups,
   skippedMeals,
 } from "@/lib/db/schema";
-import { eq, and, gte, lte, lt, desc } from "drizzle-orm";
+import { eq, and, gte, lte, lt, like, desc } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
 import { defaultStartDate, todayIST } from "@/lib/date";
 import type { MealEstimate } from "@/lib/ai/estimate";
 import type { ResolvedItem } from "@/lib/nutrition";
-
-export const CONSENT_TEXT_VERSION = "v1-2026-12-05";
 
 export async function listTesters() {
   return db.select().from(testers).orderBy(testers.createdAt);
@@ -112,15 +110,6 @@ export async function getTesterByCode(code: string) {
   return row ?? null;
 }
 
-export async function getConsentForTester(testerId: string) {
-  const [row] = await db.select().from(consents).where(eq(consents.testerId, testerId));
-  return row ?? null;
-}
-
-export async function recordConsent(testerId: string) {
-  await db.insert(consents).values({ testerId, textVersion: CONSENT_TEXT_VERSION });
-}
-
 export async function completeSetup(
   testerId: string,
   setup: {
@@ -201,6 +190,31 @@ export async function deleteTesterCompletely(testerId: string) {
     db.delete(consents).where(eq(consents.testerId, testerId)),
     db.delete(testers).where(eq(testers.id, testerId)),
   ]);
+}
+
+// "Reset demo" (About, Part 4.4): clears everything a demo account has
+// logged, keeping the tester row itself so the same account and cookie
+// keep working. refills/dinner_checks reference meals, so they go first.
+export async function clearTesterLoggingData(testerId: string) {
+  await db.batch([
+    db.delete(skippedMeals).where(eq(skippedMeals.testerId, testerId)),
+    db.delete(dinnerChecks).where(eq(dinnerChecks.testerId, testerId)),
+    db.delete(refills).where(eq(refills.testerId, testerId)),
+    db.delete(activities).where(eq(activities.testerId, testerId)),
+    db.delete(meals).where(eq(meals.testerId, testerId)),
+    db.delete(dayStatus).where(eq(dayStatus.testerId, testerId)),
+  ]);
+}
+
+// Auto-deletion (Part 4.5): every demo account's code starts with "DEMO-",
+// a convention rather than a schema column — the one tester kept from the
+// alpha test (no such prefix) is exempt by construction, not by a flag.
+export async function listExpiredDemoTesters(olderThanDays: number) {
+  const cutoff = new Date(Date.now() - olderThanDays * 24 * 60 * 60 * 1000);
+  return db
+    .select()
+    .from(testers)
+    .where(and(like(testers.code, "DEMO-%"), lt(testers.createdAt, cutoff)));
 }
 
 export async function listMealsForDate(testerId: string, date: string) {
@@ -492,14 +506,6 @@ export async function addActivity(params: {
     .set({ activityNotSent: false })
     .where(and(eq(dayStatus.testerId, params.testerId), eq(dayStatus.date, params.date)));
   return activityRow;
-}
-
-export async function markDayFinished(testerId: string, date: string) {
-  await getOrCreateDayStatus(testerId, date);
-  await db
-    .update(dayStatus)
-    .set({ finishedEarly: true })
-    .where(and(eq(dayStatus.testerId, testerId), eq(dayStatus.date, date)));
 }
 
 export async function markReportViewed(testerId: string, date: string) {

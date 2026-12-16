@@ -20,11 +20,7 @@ export default async function SetupPage() {
           A little about you
         </h1>
       </div>
-      <SetupForm
-        initialFirstName={tester.firstName}
-        initialAgeBand={tester.ageBand}
-        initialUsualSlots={tester.usualSlots}
-      />
+      <SetupForm />
     </Screen>
   );
 }

@@ -66,3 +66,8 @@ export async function getTesterToken(): Promise<string | null> {
   const store = await cookies();
   return store.get(TESTER_COOKIE)?.value ?? null;
 }
+
+export async function clearTesterCookie() {
+  const store = await cookies();
+  store.delete(TESTER_COOKIE);
+}

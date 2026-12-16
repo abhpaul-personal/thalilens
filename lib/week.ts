@@ -1,5 +1,5 @@
 import { SLOTS, slotLabel, usualSlotsOrDefault } from "@/lib/slots";
-import { addDaysIST, todayIST, toIstDateString, dayOfTestFor } from "@/lib/date";
+import { addDaysIST, todayIST, dayOfTestFor } from "@/lib/date";
 import { formatDateRange } from "@/lib/format";
 import { listMealsForDateRange, listSkippedMealsForDateRange, listDayStatusRangeForTester } from "@/lib/data";
 
@@ -105,11 +105,9 @@ const WEEKDAY_ABBR = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export type WeekCalendarData = {
   tiles: WeekTile[];
-  practiceTiles: WeekTile[];
   dayLabel: string;
   dateRangeLabel: string;
   title: string;
-  showWeekSummaryLink: boolean;
 };
 
 // Fetches and shapes everything the week calendar (Today, the report page,
@@ -151,41 +149,10 @@ export async function getWeekCalendarData(tester: {
     dayStatusRows,
   });
 
-  const createdDate = toIstDateString(tester.createdAt);
-  const practiceFrom = createdDate < tester.startDate ? createdDate : null;
-  let practiceTiles: WeekTile[] = [];
-  if (practiceFrom) {
-    const practiceTo = addDaysIST(tester.startDate, -1);
-    const [practiceMeals, practiceSkipped, practiceDayStatus] = await Promise.all([
-      listMealsForDateRange(tester.id, practiceFrom, practiceTo),
-      listSkippedMealsForDateRange(tester.id, practiceFrom, practiceTo),
-      listDayStatusRangeForTester(tester.id, practiceFrom, practiceTo),
-    ]);
-    practiceTiles = buildWeekTiles({
-      fromDate: practiceFrom,
-      toDate: practiceTo,
-      today,
-      usualSlugs,
-      isPractice: true,
-      meals: practiceMeals.map((m) => ({
-        date: m.date,
-        slot: m.slot,
-        isLate: m.isLate,
-        kcalBest: m.kcalBest,
-        proteinMid: (m.proteinLow + m.proteinHigh) / 2,
-      })),
-      skipped: practiceSkipped,
-      dayStatusRows: practiceDayStatus,
-    });
-  }
-
-  const finished = today > weekEnd;
   return {
     tiles,
-    practiceTiles,
     dayLabel: `Day ${dayOfTestFor(tester.startDate, today)} of 7`,
     dateRangeLabel: formatDateRange(tester.startDate, weekEnd),
-    title: finished ? "Your 7 days" : "Your week",
-    showWeekSummaryLink: finished,
+    title: "Your week",
   };
 }

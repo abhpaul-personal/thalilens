@@ -6,7 +6,6 @@ import {
   getTesterByToken,
   adjustWater,
   addActivity,
-  markDayFinished,
   logEvent,
   listMealsForDate,
   createDinnerCheck,
@@ -71,14 +70,6 @@ export async function addActivityAction(params: {
   });
   await logEvent(tester.id, "activity_logged", { type: params.type, minutes: params.minutes });
   return { activity };
-}
-
-export async function finishDayAction() {
-  const tester = await requireActiveTester();
-  const date = todayIST();
-  await markDayFinished(tester.id, date);
-  await logEvent(tester.id, "day_finished", { date });
-  return { ok: true as const };
 }
 
 // T8 dinner check. Links to today's dinner meal if one was already logged;

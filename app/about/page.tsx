@@ -5,13 +5,13 @@ import { todayIST, minutesSinceMidnightIST } from "@/lib/date";
 import { Screen } from "@/components/ui/Screen";
 import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
-import { ALPHA_BETA_LINE } from "@/lib/report";
+import { DEMO_FOOTER_LINE } from "@/lib/report";
 import { DeleteMyDataButton } from "@/components/DeleteMyDataButton";
+import { ResetDemoButton } from "@/components/ResetDemoButton";
 import { UsualMealsCard } from "@/components/UsualMealsCard";
 import { HomeScreenHelpCard } from "@/components/HomeScreenHelpCard";
 import { usualSlotsOrDefault, suggestedSlotNow } from "@/lib/slots";
 import { TesterNavShell } from "@/components/nav/TesterNavBar";
-import { adminWhatsAppLink } from "@/lib/upi";
 
 export default async function AboutPage() {
   const token = await getTesterToken();
@@ -48,8 +48,7 @@ export default async function AboutPage() {
 
       <Card>
         <p className="text-[15px] text-ink mb-3">
-          ThaliLens Alpha is a web preview for a small group of testers. The iPhone and Android apps
-          come in the beta phase in early 2027.
+          This is a demo account — a portfolio case study, not a managed product.
         </p>
         <p className="text-[15px] text-ink-2">
           Snap a photo of your plate and ThaliLens estimates calories, protein, carbs and fibre —
@@ -95,32 +94,19 @@ export default async function AboutPage() {
       </Card>
 
       <Card>
-        <h2 className="text-[17px] font-semibold mb-2">Questions or problems</h2>
-        {adminWhatsAppLink() ? (
-          <a
-            href={adminWhatsAppLink()!}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-[15px] text-green font-semibold underline"
-          >
-            Message Abhijit on WhatsApp any time.
-          </a>
-        ) : (
-          <p className="text-[15px] text-ink-2">Message Abhijit on WhatsApp any time.</p>
-        )}
-      </Card>
-
-      <Card>
-        <h2 className="text-[17px] font-semibold mb-2">Your data</h2>
+        <h2 className="text-[17px] font-semibold mb-2">Your demo data</h2>
         <p className="text-[15px] text-ink-2 mb-3">
           No meal photo is ever stored — only the numbers and item names ThaliLens reads from it.
-          You can ask for everything else (your meals, refills, water, activity and reports) to be
-          permanently deleted at any time.
+          This account and everything in it is deleted automatically after 7 days. You can also
+          reset it back to the sample week, or delete it right now.
         </p>
-        <DeleteMyDataButton />
+        <div className="flex flex-wrap gap-3">
+          <ResetDemoButton />
+          <DeleteMyDataButton />
+        </div>
       </Card>
 
-      <p className="text-[13px] text-ink-2 text-center">{ALPHA_BETA_LINE}</p>
+      <p className="text-[13px] text-ink-2 text-center">{DEMO_FOOTER_LINE}</p>
     </Screen>
     </TesterNavShell>
   );

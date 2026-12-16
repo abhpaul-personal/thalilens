@@ -3,7 +3,11 @@
 import { redirect } from "next/navigation";
 import { getTesterToken } from "@/lib/auth";
 import { getTesterByToken, completeSetup, logEvent } from "@/lib/data";
+import { seedDemoWeek } from "@/lib/demoSeed";
 
+// Part 4.1: two taps only — age band, then goal. Everything else (sex,
+// weight, focus areas) takes the same safe defaults completeSetup already
+// falls back to when they're left out, and usual meals default to all five.
 export async function submitSetup(formData: FormData) {
   const token = await getTesterToken();
   if (!token) redirect("/link-needed");
@@ -11,23 +15,21 @@ export async function submitSetup(formData: FormData) {
   if (!tester) redirect("/link-needed");
   if (tester.status === "paused") redirect("/paused");
 
-  const firstName = String(formData.get("firstName") || tester.firstName);
   const ageBand = String(formData.get("ageBand") || "");
-  const sex = String(formData.get("sex") || "");
-  const weightKg = String(formData.get("weightKg") || "").trim();
   const goal = String(formData.get("goal") || "");
-  const focusAreas = formData.getAll("focusAreas").map(String);
-  const usualSlots = formData.getAll("usualSlots").map(String);
 
   await completeSetup(tester.id, {
-    firstName,
+    firstName: tester.firstName,
     ageBand,
-    sex,
-    weightKg: weightKg || undefined,
+    sex: "prefer not to say",
     goal,
-    focusAreas,
-    usualSlots: usualSlots.length > 0 ? usualSlots : undefined,
+    focusAreas: [],
   });
-  await logEvent(tester.id, "setup_completed", { ageBand, sex, goal, focusAreas, usualSlots });
-  redirect("/setup/targets");
+  await logEvent(tester.id, "setup_completed", { ageBand, goal });
+
+  if (tester.startDate) {
+    await seedDemoWeek(tester.id, tester.startDate);
+  }
+
+  redirect("/today?offerTour=1");
 }

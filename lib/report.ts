@@ -131,8 +131,7 @@ export function computeDailyReport(input: {
 
 export const REPORT_FOOTER_LINE =
   "Estimates for general wellness, not medical advice. Check with a doctor before making medical decisions.";
-export const ALPHA_BETA_LINE =
-  "ThaliLens Alpha · web preview. iPhone and Android apps are coming in the beta phase.";
+export const DEMO_FOOTER_LINE = "Demo only. Not medical advice. Photos are never stored.";
 
 export function reportToPlainText(tester: { firstName: string }, report: DailyReport): string {
   const lines = [
@@ -157,7 +156,7 @@ export function reportToPlainText(tester: { firstName: string }, report: DailyRe
     ...report.tips.map((t) => `  - ${t}`),
     "",
     REPORT_FOOTER_LINE,
-    ALPHA_BETA_LINE,
+    DEMO_FOOTER_LINE,
   ];
   return lines.join("\n");
 }
