@@ -14,6 +14,7 @@ import {
   surveyResponses,
   signups,
   skippedMeals,
+  sampleEstimateCache,
 } from "@/lib/db/schema";
 import { eq, and, gte, lte, lt, like, desc } from "drizzle-orm";
 import { nanoid } from "nanoid";
@@ -255,7 +256,7 @@ export async function createMeal(params: {
   testerId: string;
   date: string;
   slot: string;
-  entryType: "photo" | "described";
+  entryType: "photo" | "described" | "sample";
   estimate: MealEstimate;
   breakdown?: ResolvedItem[] | null;
   estimateMethod?: "model" | "table";
@@ -557,6 +558,28 @@ export async function getDigestLogForDate(date: string) {
 
 export async function markDigestSent(date: string, status: string) {
   await db.insert(digestLog).values({ date, status }).onConflictDoNothing();
+}
+
+// Part 6.3: 24h cache of each sample meal's real estimate.
+export async function getCachedSampleEstimate(sampleId: string) {
+  const [row] = await db
+    .select()
+    .from(sampleEstimateCache)
+    .where(eq(sampleEstimateCache.sampleId, sampleId));
+  if (!row) return null;
+  const ageMs = Date.now() - row.createdAt.getTime();
+  if (ageMs > 24 * 60 * 60 * 1000) return null;
+  return row as { estimate: MealEstimate; breakdown: ResolvedItem[] };
+}
+
+export async function cacheSampleEstimate(sampleId: string, estimate: MealEstimate, breakdown: ResolvedItem[]) {
+  await db
+    .insert(sampleEstimateCache)
+    .values({ sampleId, estimate, breakdown, createdAt: new Date() })
+    .onConflictDoUpdate({
+      target: sampleEstimateCache.sampleId,
+      set: { estimate, breakdown, createdAt: new Date() },
+    });
 }
 
 // Used by the "no activity for 2 days" tip and the digest's quiet-testers

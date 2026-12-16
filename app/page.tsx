@@ -3,7 +3,7 @@ import { Logo } from "@/components/ui/Logo";
 import { Card } from "@/components/ui/Card";
 import { createDemoAccount } from "@/app/demoActions";
 
-const CASE_STUDY_URL = process.env.CASE_STUDY_URL || "";
+const CASE_STUDY_URL = process.env.NEXT_PUBLIC_CASE_STUDY_URL || "";
 
 export default function Home() {
   return (

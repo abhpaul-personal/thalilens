@@ -1,32 +1,48 @@
+"use client";
+
+import { Suspense } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Home, Camera, Calendar, User } from "lucide-react";
 import clsx from "@/lib/clsx";
 import { Logo } from "@/components/ui/Logo";
 
 export type TesterNavTab = "today" | "week" | "me";
 
+// Part 7: while a guided tour is active, every nav link carries the same
+// `tour` value forward, so whichever page the tester actually lands on
+// still picks up the right step in components/GuidedTour.tsx.
+function withTour(href: string, tour: string | null): string {
+  if (!tour) return href;
+  const [path, query] = href.split("?");
+  const params = new URLSearchParams(query);
+  params.set("tour", tour);
+  return `${path}?${params.toString()}`;
+}
+
 // Wide screens (SPEC.md Navigation, Part A.6): a slim top bar, sticky so it
 // never overlaps page content — place this before <Screen>.
-export function TesterTopBar({ active, snapHref, weekBadge }: { active: TesterNavTab; snapHref: string; weekBadge: boolean }) {
+function TesterTopBarInner({ active, snapHref, weekBadge }: { active: TesterNavTab; snapHref: string; weekBadge: boolean }) {
+  const tour = useSearchParams().get("tour");
   return (
     <nav className="hidden md:flex sticky top-0 bg-card border-b border-line items-center gap-[18px] px-5 py-2.5 text-[14px] z-20">
       <span className="flex items-center gap-2 font-bold text-green">
         <Logo size={22} />
         ThaliLens
       </span>
-      <Link href="/today" className={active === "today" ? "text-green font-semibold" : "text-ink-2"}>
+      <Link href={withTour("/today", tour)} className={active === "today" ? "text-green font-semibold" : "text-ink-2"}>
         Today
       </Link>
-      <Link href="/report" className={clsx("relative", active === "week" ? "text-green font-semibold" : "text-ink-2")}>
+      <Link href={withTour("/report", tour)} className={clsx("relative", active === "week" ? "text-green font-semibold" : "text-ink-2")}>
         Week
         {weekBadge && <span className="absolute -top-1 -right-2 w-2 h-2 rounded-full bg-amber" />}
       </Link>
-      <Link href="/about" className={active === "me" ? "text-green font-semibold" : "text-ink-2"}>
+      <Link href={withTour("/about", tour)} className={active === "me" ? "text-green font-semibold" : "text-ink-2"}>
         Me
       </Link>
       <span className="flex-1" />
       <Link
-        href={snapHref}
+        href={withTour(snapHref, tour)}
         className="bg-green text-white rounded-full px-[14px] py-1.5 text-[13px] font-semibold flex items-center gap-1"
       >
         <Camera size={15} />
@@ -36,10 +52,19 @@ export function TesterTopBar({ active, snapHref, weekBadge }: { active: TesterNa
   );
 }
 
+export function TesterTopBar(props: { active: TesterNavTab; snapHref: string; weekBadge: boolean }) {
+  return (
+    <Suspense fallback={null}>
+      <TesterTopBarInner {...props} />
+    </Suspense>
+  );
+}
+
 // Phone (under 768 px, Part A.1): a bottom bar with Snap raised in the
 // middle — place this after </Screen>, which includes its own spacer so
 // the fixed bar never covers the last bit of content.
-export function TesterBottomBar({ active, snapHref, weekBadge }: { active: TesterNavTab; snapHref: string; weekBadge: boolean }) {
+function TesterBottomBarInner({ active, snapHref, weekBadge }: { active: TesterNavTab; snapHref: string; weekBadge: boolean }) {
+  const tour = useSearchParams().get("tour");
   return (
     <>
       <div className="h-[76px] md:h-0" />
@@ -48,7 +73,7 @@ export function TesterBottomBar({ active, snapHref, weekBadge }: { active: Teste
         style={{ paddingBottom: "max(env(safe-area-inset-bottom), 10px)" }}
       >
         <Link
-          href="/today"
+          href={withTour("/today", tour)}
           className={clsx(
             "flex flex-col items-center gap-0.5 min-h-[48px] justify-center text-[11px]",
             active === "today" ? "text-green font-semibold" : "text-ink-2"
@@ -58,7 +83,7 @@ export function TesterBottomBar({ active, snapHref, weekBadge }: { active: Teste
           Today
         </Link>
         <Link
-          href={snapHref}
+          href={withTour(snapHref, tour)}
           className="flex flex-col items-center gap-0.5 min-h-[48px] justify-center text-[11px] text-ink-2"
         >
           <span className="w-[56px] h-[56px] rounded-full bg-green text-white flex items-center justify-center -mt-[26px] border-4 border-card">
@@ -67,7 +92,7 @@ export function TesterBottomBar({ active, snapHref, weekBadge }: { active: Teste
           Snap
         </Link>
         <Link
-          href="/report"
+          href={withTour("/report", tour)}
           className={clsx(
             "relative flex flex-col items-center gap-0.5 min-h-[48px] justify-center text-[11px]",
             active === "week" ? "text-green font-semibold" : "text-ink-2"
@@ -78,7 +103,7 @@ export function TesterBottomBar({ active, snapHref, weekBadge }: { active: Teste
           Week
         </Link>
         <Link
-          href="/about"
+          href={withTour("/about", tour)}
           className={clsx(
             "flex flex-col items-center gap-0.5 min-h-[48px] justify-center text-[11px]",
             active === "me" ? "text-green font-semibold" : "text-ink-2"
@@ -89,6 +114,14 @@ export function TesterBottomBar({ active, snapHref, weekBadge }: { active: Teste
         </Link>
       </nav>
     </>
+  );
+}
+
+export function TesterBottomBar(props: { active: TesterNavTab; snapHref: string; weekBadge: boolean }) {
+  return (
+    <Suspense fallback={null}>
+      <TesterBottomBarInner {...props} />
+    </Suspense>
   );
 }
 

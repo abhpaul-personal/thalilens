@@ -317,3 +317,14 @@ export const digestLog = pgTable("digest_log", {
   sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   status: text("status").notNull(),
 });
+
+// Part 6.3: 24h cache of each sample meal's real estimate, keyed by the
+// sample's own id (not tester_id) — same reasoning as digest_log above, so
+// it is intentionally NOT part of the tester delete batch.
+export const sampleEstimateCache = pgTable("sample_estimate_cache", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  sampleId: text("sample_id").notNull().unique(),
+  estimate: jsonb("estimate").notNull(),
+  breakdown: jsonb("breakdown").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

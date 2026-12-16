@@ -19,6 +19,7 @@ import { Card } from "@/components/ui/Card";
 import { Label } from "@/components/ui/Label";
 import { DemoBadge } from "@/components/ui/DemoBadge";
 import { DemoNoticeCard } from "@/components/DemoNoticeCard";
+import { TourOfferCard } from "@/components/TourOfferCard";
 import { MealSlotCard } from "@/components/MealSlotCard";
 import { WeekCalendar } from "@/components/WeekCalendar";
 import { TesterNavShell } from "@/components/nav/TesterNavBar";
@@ -30,9 +31,9 @@ import Link from "next/link";
 export default async function TodayPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; showAll?: string }>;
+  searchParams: Promise<{ view?: string; showAll?: string; offerTour?: string }>;
 }) {
-  const { view, showAll } = await searchParams;
+  const { view, showAll, offerTour } = await searchParams;
 
   const token = await getTesterToken();
   if (!token) redirect("/link-needed");
@@ -45,6 +46,10 @@ export default async function TodayPage({
   const showDemoNotice = !(await hasLoggedEvent(tester.id, "demo_notice_shown"));
   if (showDemoNotice) {
     await logEvent(tester.id, "demo_notice_shown");
+  }
+  const showTourOffer = offerTour === "1" && !(await hasLoggedEvent(tester.id, "tour_offered"));
+  if (showTourOffer) {
+    await logEvent(tester.id, "tour_offered");
   }
   const dayStatus = await getDayStatus(tester.id, today);
   const todaysActivities = await listActivitiesForDate(tester.id, today);
@@ -88,6 +93,7 @@ export default async function TodayPage({
       </div>
 
       {showDemoNotice && <DemoNoticeCard />}
+      {showTourOffer && <TourOfferCard />}
 
       {weekData && (
         <WeekCalendar

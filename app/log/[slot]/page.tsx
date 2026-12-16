@@ -8,6 +8,7 @@ import { isValidSlot, slotLabel, usualSlotsOrDefault } from "@/lib/slots";
 import { Screen } from "@/components/ui/Screen";
 import { Label } from "@/components/ui/Label";
 import { SuggestedSlotBanner } from "@/components/nav/SuggestedSlotBanner";
+import { availableSampleMeals } from "@/lib/samples";
 import { SnapFlow } from "./SnapFlow";
 
 export default async function LogSlotPage({
@@ -57,6 +58,7 @@ export default async function LogSlotPage({
         slotLabel={slotLabel(slot)}
         date={date}
         isPractice={isPractice}
+        sampleMeals={availableSampleMeals()}
       />
     </Screen>
   );

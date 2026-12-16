@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { Card } from "@/components/ui/Card";
 import { Chip } from "@/components/ui/Chip";
 import { Label } from "@/components/ui/Label";
@@ -9,8 +10,10 @@ import { Bar } from "@/components/ui/Bar";
 import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { resizeImageToBase64 } from "@/lib/resizeImage";
 import { logMealAction, correctMealAction } from "../actions";
+import { runSampleEstimateAction } from "./sampleActions";
 import type { MealEstimate } from "@/lib/ai/estimate";
 import { applyQuestionAnswer, type ResolvedItem } from "@/lib/nutrition";
+import type { SampleMeal } from "@/lib/samples";
 
 type Item = { name: string; portion: string; cooking?: string };
 type QuestionOption = { label: string; gramsLow: number; gramsBest: number; gramsHigh: number };
@@ -21,11 +24,13 @@ export function SnapFlow({
   slotLabel,
   date,
   isPractice,
+  sampleMeals,
 }: {
   slot: string;
   slotLabel: string;
   date: string;
   isPractice: boolean;
+  sampleMeals: SampleMeal[];
 }) {
   const router = useRouter();
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -35,7 +40,7 @@ export function SnapFlow({
   const [note, setNote] = useState("");
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [description, setDescription] = useState("");
-  const [inputMode, setInputMode] = useState<"photo" | "text">("photo");
+  const [inputMode, setInputMode] = useState<"photo" | "text" | "sample">("photo");
   const [estimate, setEstimate] = useState<MealEstimate | null>(null);
   const [breakdown, setBreakdown] = useState<ResolvedItem[] | null>(null);
   const [highConfidence, setHighConfidence] = useState(false);
@@ -97,7 +102,7 @@ export function SnapFlow({
       const { id } = await logMealAction({
         slot,
         date,
-        entryType: inputMode === "photo" ? "photo" : "described",
+        entryType: inputMode === "photo" ? "photo" : inputMode === "sample" ? "sample" : "described",
         estimate: finalEstimate,
         breakdown: finalBreakdown,
         answer,
@@ -153,6 +158,20 @@ export function SnapFlow({
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
       setStep("describe");
+    }
+  }
+
+  async function handleSample(sampleId: string) {
+    setError(null);
+    setStep("loading");
+    try {
+      setInputMode("sample");
+      const result = await runSampleEstimateAction(sampleId);
+      if ("error" in result) throw new Error(result.error);
+      routeByConfidence(result.estimate, result.breakdown);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      setStep("capture");
     }
   }
 
@@ -230,6 +249,30 @@ export function SnapFlow({
             if (file) void handleFile(file);
           }}
         />
+        {sampleMeals.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <p className="text-[15px] font-semibold">Try a sample meal</p>
+            <div className="flex gap-3 overflow-x-auto">
+              {sampleMeals.map((sample) => (
+                <button
+                  key={sample.id}
+                  type="button"
+                  onClick={() => void handleSample(sample.id)}
+                  className="flex flex-col items-center gap-1 shrink-0 w-[76px]"
+                >
+                  <Image
+                    src={`/samples/${sample.file}`}
+                    alt={sample.label}
+                    width={76}
+                    height={76}
+                    className="w-[76px] h-[76px] rounded-[16px] object-cover border border-line"
+                  />
+                  <span className="text-[12px] text-ink-2 text-center leading-tight">{sample.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="rounded-[20px] border-2 border-dashed border-line bg-card h-48 flex flex-col items-center justify-center gap-3 px-6 text-center">
           <p className="text-[15px] text-ink-2">Take a photo, or choose one from your gallery</p>
           <div className="flex gap-2">

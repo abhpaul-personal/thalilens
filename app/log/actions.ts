@@ -34,7 +34,7 @@ async function requireActiveTester() {
 export async function logMealAction(params: {
   slot: string;
   date: string;
-  entryType: "photo" | "described";
+  entryType: "photo" | "described" | "sample";
   estimate: MealEstimate;
   breakdown?: ResolvedItem[] | null;
   answer?: string | null;

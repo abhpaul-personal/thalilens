@@ -3,6 +3,7 @@
 import { HTMLAttributes, Suspense, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import clsx from "@/lib/clsx";
+import { GuidedTour } from "@/components/GuidedTour";
 
 // Part 5 (laptop presentation): keyed on the route, plus a shared `how=1`
 // override set when the Part 8 "How this works" section is open on either
@@ -115,6 +116,8 @@ function ScreenInner({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
           <WhatYoureSeeing text={text} />
         </div>
       )}
+
+      <GuidedTour pathname={pathname} tour={searchParams.get("tour")} />
     </main>
   );
 }
