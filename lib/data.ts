@@ -984,3 +984,102 @@ export async function getAdminBadgeCounts() {
     requestsOpen: pendingDeletions.length,
   };
 }
+
+// Part 1.2 of the portfolio-demo pivot: stops the alpha test without
+// deleting any data yet. Idempotent — only touches testers not already
+// paused, so it's safe to click more than once.
+export async function pauseAllTesters() {
+  const all = await db.select({ id: testers.id, status: testers.status }).from(testers);
+  const toPause = all.filter((t) => t.status !== "paused");
+  if (toPause.length === 0) return 0;
+  await Promise.all(toPause.map((t) => db.update(testers).set({ status: "paused" }).where(eq(testers.id, t.id))));
+  return toPause.length;
+}
+
+export async function listAllDayStatus() {
+  return db.select().from(dayStatus);
+}
+
+// Part 1.3: real, aggregate-only numbers for docs/CASE_STUDY_DATA.md — no
+// names, phone numbers or per-person rows. Rendered by /admin/case-study
+// since this sandbox can't reach the production database directly; the
+// admin pastes this back for the build to save into the actual file.
+export async function buildCaseStudyMarkdown(): Promise<string> {
+  const [allTesters, allMeals, allRefills, allSkipped, allDayStatus, allSignups] = await Promise.all([
+    listTesters(),
+    listAllMeals(),
+    listAllRefills(),
+    listAllSkippedMeals(),
+    listAllDayStatus(),
+    listAllSignups(),
+  ]);
+
+  const lines: string[] = [];
+  lines.push("# ThaliLens Alpha — case study data");
+  lines.push("");
+  lines.push(`Generated ${todayIST()}. Aggregate numbers only — no names, phone numbers or per-person rows.`);
+  lines.push("");
+
+  lines.push("## Sign-ups by source");
+  const bySrc = new Map<string, number>();
+  for (const { signup } of allSignups) {
+    const key = signup.src || "(none)";
+    bySrc.set(key, (bySrc.get(key) ?? 0) + 1);
+  }
+  if (bySrc.size === 0) lines.push("- not tracked (no sign-ups)");
+  else for (const [src, count] of bySrc) lines.push(`- ${src}: ${count}`);
+  lines.push("");
+
+  lines.push("## Active testers by day");
+  const byDate = new Map<string, Set<string>>();
+  for (const m of allMeals) {
+    if (!byDate.has(m.date)) byDate.set(m.date, new Set());
+    byDate.get(m.date)!.add(m.testerId);
+  }
+  const sortedDates = [...byDate.keys()].sort();
+  if (sortedDates.length === 0) lines.push("- not tracked (no meals logged)");
+  else for (const d of sortedDates) lines.push(`- ${d}: ${byDate.get(d)!.size} testers`);
+  lines.push("");
+
+  lines.push("## Meals logged");
+  lines.push(`- Total: ${allMeals.length}`);
+  const byEntryType = new Map<string, number>();
+  for (const m of allMeals) byEntryType.set(m.entryType, (byEntryType.get(m.entryType) ?? 0) + 1);
+  for (const [type, count] of byEntryType) lines.push(`- ${type}: ${count}`);
+  lines.push("- sample: not applicable (the alpha test had no sample-meal feature)");
+  lines.push("");
+
+  const avgConfidence =
+    allMeals.length > 0 ? allMeals.reduce((s, m) => s + m.confidence, 0) / allMeals.length : null;
+  lines.push("## Confidence");
+  lines.push(avgConfidence !== null ? `- Average confidence: ${(avgConfidence * 100).toFixed(1)}%` : "- not tracked (no meals logged)");
+  const withQuestion = allMeals.filter((m) => m.question !== null).length;
+  lines.push(
+    allMeals.length > 0
+      ? `- Share of estimates that asked a question: ${((withQuestion / allMeals.length) * 100).toFixed(1)}% (${withQuestion} of ${allMeals.length})`
+      : "- not tracked (no meals logged)"
+  );
+  lines.push("");
+
+  lines.push("## Refills, skips, fasting, corrections");
+  lines.push(`- Refills added: ${allRefills.length}`);
+  lines.push(`- Meals skipped: ${allSkipped.length}`);
+  const fastingDays = allDayStatus.filter((d) => d.isFasting).length;
+  lines.push(`- Fasting days: ${fastingDays}`);
+  const corrections = allMeals.filter((m) => m.corrected).length;
+  lines.push(`- Corrections: ${corrections}`);
+  lines.push("");
+
+  lines.push("## Reports");
+  const reportsViewed = allDayStatus.filter((d) => d.reportViewedAt !== null).length;
+  lines.push(`- Reports viewed: ${reportsViewed} of ${allDayStatus.length} day-records`);
+  lines.push("");
+
+  lines.push("## AI cost per estimate");
+  lines.push("- not tracked (token usage isn't logged in lib/ai/estimate.ts)");
+  lines.push("");
+
+  lines.push(`_Testers in the system at export time: ${allTesters.length} (not broken down further here)._`);
+
+  return lines.join("\n");
+}

@@ -24,6 +24,7 @@ import {
   updateSignupStatus,
   acknowledgeDataDeletionRequest,
   adminEditTesterAndSignup,
+  pauseAllTesters,
   type AdminSignupEditFields,
 } from "@/lib/data";
 import { buildDigest } from "@/lib/digest";
@@ -284,4 +285,13 @@ export async function seedDemoTestersAction() {
   revalidatePath("/admin/testers/DEMO1");
   revalidatePath("/admin/testers/DEMO2");
   return { ok: true as const };
+}
+
+// Part 1.2 of the portfolio-demo pivot: stops the alpha test without
+// deleting anything. Safe to click more than once (pauseAllTesters only
+// touches testers not already paused).
+export async function pauseAllTestersAction() {
+  const count = await pauseAllTesters();
+  revalidatePath("/admin");
+  return { pausedCount: count };
 }
