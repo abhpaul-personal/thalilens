@@ -38,7 +38,7 @@ Testers must know this is a web preview and that real apps are coming. Use this 
   - `TEST_WINDOW_START=2026-12-11`, `TEST_WINDOW_END=2026-12-31`, `LATEST_START_DATE=2026-12-24` (no tester may start later than this, so their day-8 survey still falls by 1 January). Dinner-check days, the founding-offer day and the survey day are no longer fixed calendar dates — they're day 3, day 6 and day 8 of each tester's own window.
   - `REPORT_TIME=21:30`
   - `RESEND_API_KEY` (free Resend account, used only for the nightly digest)
-  - `DIGEST_TO=abhpaul@gmail.com`
+  - `DIGEST_TO=you@example.com`
   - `CRON_SECRET` (random string; the digest endpoint rejects calls without it)
   - `config/foods.json` is not an environment variable but is config in the same spirit — per-100g kcal/protein/carbs/fibre for common foods, each with a `source` (IFCT 2017 for Indian dishes, package-label values for packaged items), plus standard portion gram weights (katori, roti, slice, teaspoon, tablespoon, spoon of ghee or oil, glass). See section 6b.
 
@@ -422,7 +422,7 @@ The stored/displayed shape, after the app calculates calories and macros from `c
 - Water, activity and a report with tips work for a day with entries and for a day with none.
 - Admin can log a meal for a tester, and it shows in their report.
 - A7 shows each tester's report exactly as the tester sees it.
-- `Send test digest now` delivers the digest to abhpaul@gmail.com with correct numbers, and the cron endpoint refuses calls without `CRON_SECRET`.
+- `Send test digest now` delivers the digest to you@example.com with correct numbers, and the cron endpoint refuses calls without `CRON_SECRET`.
 - Set-day cards can be previewed by the admin with a date override.
 - Two testers with different start dates each see their own correct day number, practice boundary and report range; the board and digest show each at their own day; `/join` signs a new tester straight in with the right default start date.
 - No photo is stored anywhere (check the database, logs and storage).
