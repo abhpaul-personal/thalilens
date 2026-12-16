@@ -10,9 +10,14 @@ const inter = Inter({
   weight: ["400", "600", "700"],
 });
 
+const TITLE = "ThaliLens · AI meal tracker for Indian home food (demo)";
+const DESCRIPTION =
+  "A B2C AI product case study by Abhijit Paul. Snap a thali, get a calorie range with confidence. Try the live demo.";
+
 export const metadata: Metadata = {
-  title: "ThaliLens Alpha",
-  description: "ThaliLens Alpha · web preview",
+  metadataBase: new URL("https://thalilens.vercel.app"),
+  title: TITLE,
+  description: DESCRIPTION,
   manifest: "/manifest.webmanifest",
   icons: {
     icon: [
@@ -25,6 +30,17 @@ export const metadata: Metadata = {
     capable: true,
     title: "ThaliLens",
     statusBarStyle: "default",
+  },
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    type: "website",
+    siteName: "ThaliLens",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: TITLE,
+    description: DESCRIPTION,
   },
 };
 

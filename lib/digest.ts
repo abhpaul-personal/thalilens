@@ -182,7 +182,7 @@ export async function buildDigest(date: string): Promise<DigestData> {
   )}</pre>`;
 
   return {
-    subject: `ThaliLens Alpha, ${date}: ${activeToday.length} of ${testers.length} testers logged today`,
+    subject: `ThaliLens, ${date}: ${activeToday.length} of ${testers.length} testers logged today`,
     html,
     text,
   };

@@ -135,7 +135,7 @@ export const DEMO_FOOTER_LINE = "Demo only. Not medical advice. Photos are never
 
 export function reportToPlainText(tester: { firstName: string }, report: DailyReport): string {
   const lines = [
-    `ThaliLens Alpha — ${tester.firstName}'s day (${report.date})`,
+    `ThaliLens — ${tester.firstName}'s day (${report.date})`,
     "",
     `Eaten: about ${report.eatenKcalBest} kcal (range ${report.eatenKcalRange[0]} to ${report.eatenKcalRange[1]})`,
     `Right for you: about ${report.targetKcal} kcal`,

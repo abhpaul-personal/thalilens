@@ -35,7 +35,7 @@ export async function GET(req: NextRequest) {
 
   const resend = new Resend(process.env.RESEND_API_KEY);
   const { error } = await resend.emails.send({
-    from: "ThaliLens Alpha <onboarding@resend.dev>",
+    from: "ThaliLens <onboarding@resend.dev>",
     to: digestTo,
     subject: digest.subject,
     html: digest.html,
