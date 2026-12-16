@@ -1,42 +1,9 @@
-export type Badges = {
-  newSignups: number;
-  dinnerChecksWaiting: number;
-  depositsWaiting: number;
-  requestsOpen: number;
-};
-
-export const GROUPS: { label: string; items: { label: string; href: string; badge?: keyof Badges }[] }[] = [
-  {
-    label: "Daily",
-    items: [
-      { label: "Board", href: "/admin/board" },
-      { label: "Sign-ups", href: "/admin/signups", badge: "newSignups" },
-      { label: "Tester reports", href: "/admin/reports" },
-    ],
-  },
-  {
-    label: "Checks",
-    items: [
-      { label: "Dinner checks", href: "/admin/dinner-checks", badge: "dinnerChecksWaiting" },
-      { label: "Deposits", href: "/admin/deposits", badge: "depositsWaiting" },
-      { label: "Spot checks", href: "/admin/spot-checks" },
-    ],
-  },
-  {
-    label: "Overview",
-    items: [
-      { label: "Results", href: "/admin/results" },
-      { label: "Testers", href: "/admin" },
-      { label: "Requests", href: "/admin/requests", badge: "requestsOpen" },
-    ],
-  },
-];
-
-export const MORE_ITEMS = [
-  { label: "Dinner checks", href: "/admin/dinner-checks", badge: "dinnerChecksWaiting" as const },
-  { label: "Deposits", href: "/admin/deposits", badge: "depositsWaiting" as const },
+// Part 10: trimmed to three flat items for the public demo — no groups,
+// no badges (none of these three are an actionable queue the way the old
+// sign-ups/dinner-checks/deposits/requests badges were). Those other admin
+// pages still exist and work, just unlinked from navigation.
+export const ADMIN_NAV_ITEMS: { label: string; href: string }[] = [
+  { label: "Demo accounts", href: "/admin" },
   { label: "Spot checks", href: "/admin/spot-checks" },
   { label: "Results", href: "/admin/results" },
-  { label: "Testers", href: "/admin" },
-  { label: "Requests", href: "/admin/requests", badge: "requestsOpen" as const },
 ];

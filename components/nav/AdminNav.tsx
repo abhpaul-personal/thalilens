@@ -2,31 +2,16 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutGrid, UserPlus, FileText, MoreHorizontal } from "lucide-react";
+import { LayoutGrid, ClipboardCheck, BarChart3 } from "lucide-react";
 import clsx from "@/lib/clsx";
 import { Logo } from "@/components/ui/Logo";
-import { GROUPS, type Badges } from "@/lib/adminNavItems";
+import { ADMIN_NAV_ITEMS } from "@/lib/adminNavItems";
 
-function Badge({ count }: { count: number }) {
-  if (count <= 0) return null;
-  return (
-    <span className="bg-amber text-ink text-[11px] font-semibold px-[7px] rounded-full leading-[18px]">
-      {count}
-    </span>
-  );
-}
+const ICONS = [LayoutGrid, ClipboardCheck, BarChart3];
 
-const MOBILE_TABS: { label: string; href: string; icon: typeof LayoutGrid; badge?: keyof Badges }[] = [
-  { label: "Board", href: "/admin/board", icon: LayoutGrid },
-  { label: "Sign-ups", href: "/admin/signups", icon: UserPlus, badge: "newSignups" },
-  { label: "Reports", href: "/admin/reports", icon: FileText },
-];
-
-export function AdminNav({ badges, children }: { badges: Badges; children: React.ReactNode }) {
+export function AdminNav({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isActive = (href: string) => (href === "/admin" ? pathname === "/admin" : pathname.startsWith(href));
-  const moreTotal = badges.dinnerChecksWaiting + badges.depositsWaiting + badges.requestsOpen;
-  const onMore = pathname.startsWith("/admin/more");
 
   return (
     <div className="flex min-h-screen">
@@ -35,71 +20,42 @@ export function AdminNav({ badges, children }: { badges: Badges; children: React
           <Logo size={20} />
           ThaliLens admin
         </div>
-        {GROUPS.map((group) => (
-          <div key={group.label} className="flex flex-col gap-0.5">
-            <div className="text-[11px] text-label font-bold tracking-[0.06em] uppercase px-2 mt-2 mb-1">
-              {group.label}
-            </div>
-            {group.items.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={clsx(
-                  "flex items-center justify-between gap-2 px-2 py-1.5 rounded-[8px] text-[13px]",
-                  isActive(item.href) ? "bg-green-tint text-green font-semibold" : "text-ink-2"
-                )}
-              >
-                <span>{item.label}</span>
-                {item.badge && <Badge count={badges[item.badge]} />}
-              </Link>
-            ))}
-          </div>
+        {ADMIN_NAV_ITEMS.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={clsx(
+              "flex items-center gap-2 px-2 py-1.5 rounded-[8px] text-[13px]",
+              isActive(item.href) ? "bg-green-tint text-green font-semibold" : "text-ink-2"
+            )}
+          >
+            {item.label}
+          </Link>
         ))}
       </aside>
 
       <div className="flex-1 min-w-0 pb-20 md:pb-0">{children}</div>
 
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-line grid grid-cols-4 pt-1.5 px-1"
+        className="md:hidden fixed bottom-0 left-0 right-0 bg-card border-t border-line grid grid-cols-3 pt-1.5 px-1"
         style={{ paddingBottom: "max(env(safe-area-inset-bottom), 10px)" }}
       >
-        {MOBILE_TABS.map((tab) => {
-          const Icon = tab.icon;
-          const active = isActive(tab.href) && !onMore;
+        {ADMIN_NAV_ITEMS.map((item, i) => {
+          const Icon = ICONS[i];
           return (
             <Link
-              key={tab.href}
-              href={tab.href}
+              key={item.href}
+              href={item.href}
               className={clsx(
-                "flex flex-col items-center gap-0.5 py-1 relative text-[11px] min-h-[48px] justify-center",
-                active ? "text-green font-semibold" : "text-ink-2"
+                "flex flex-col items-center gap-0.5 py-1 text-[11px] min-h-[48px] justify-center",
+                isActive(item.href) ? "text-green font-semibold" : "text-ink-2"
               )}
             >
-              {tab.badge && badges[tab.badge] > 0 && (
-                <span className="absolute top-0 right-[calc(50%-18px)] bg-amber text-ink text-[10px] px-[5px] rounded-full leading-[14px]">
-                  {badges[tab.badge]}
-                </span>
-              )}
               <Icon size={20} />
-              {tab.label}
+              {item.label}
             </Link>
           );
         })}
-        <Link
-          href="/admin/more"
-          className={clsx(
-            "flex flex-col items-center gap-0.5 py-1 relative text-[11px] min-h-[48px] justify-center",
-            onMore ? "text-green font-semibold" : "text-ink-2"
-          )}
-        >
-          {moreTotal > 0 && (
-            <span className="absolute top-0 right-[calc(50%-18px)] bg-amber text-ink text-[10px] px-[5px] rounded-full leading-[14px]">
-              {moreTotal}
-            </span>
-          )}
-          <MoreHorizontal size={20} />
-          More
-        </Link>
       </nav>
     </div>
   );

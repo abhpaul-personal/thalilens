@@ -27,6 +27,25 @@ export async function listTesters() {
   return db.select().from(testers).orderBy(testers.createdAt);
 }
 
+// Part 10's admin "Demo accounts" overview: last active falls back to
+// created_at when a tester has logged no events yet.
+export async function listTestersWithLastActive() {
+  const [allTesters, allEvents] = await Promise.all([
+    db.select().from(testers).orderBy(testers.createdAt),
+    db.select({ testerId: events.testerId, at: events.at }).from(events),
+  ]);
+  const lastActiveByTester = new Map<string, Date>();
+  for (const e of allEvents) {
+    if (!e.testerId) continue;
+    const existing = lastActiveByTester.get(e.testerId);
+    if (!existing || e.at > existing) lastActiveByTester.set(e.testerId, e.at);
+  }
+  return allTesters.map((t) => ({
+    ...t,
+    lastActiveAt: lastActiveByTester.get(t.id) ?? t.createdAt,
+  }));
+}
+
 // Demo testers and Abhijit's own internal test codes (T01-T09) are excluded
 // from A6 results by default (B5 item 4) — everyone else counts by default.
 function defaultIncludeInResults(code: string): boolean {
