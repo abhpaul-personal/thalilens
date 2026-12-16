@@ -19,7 +19,7 @@ import {
 import { eq, and, gte, lte, lt, like, desc } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { computeTargets } from "@/lib/targets";
-import { defaultStartDate, todayIST } from "@/lib/date";
+import { defaultStartDate, todayIST, addDaysIST, toIstDateString } from "@/lib/date";
 import type { MealEstimate } from "@/lib/ai/estimate";
 import type { ResolvedItem } from "@/lib/nutrition";
 
@@ -1094,6 +1094,13 @@ export async function buildTesterSummaryForCaseStudy(): Promise<
 // names, phone numbers or per-person rows. Rendered by /admin/case-study
 // since this sandbox can't reach the production database directly; the
 // admin pastes this back for the build to save into the actual file.
+// Confirmed with Abhijit on 2026-12-16 after reviewing the per-tester
+// table at /admin/case-study ("Looks like" was only a prefix-based guess):
+// these are the only real alpha-test participants. Every DEMO- account is
+// from testing the portfolio-demo pivot itself (this build, same day),
+// not the alpha test, and is excluded entirely below.
+const CONFIRMED_ALPHA_TESTER_CODES = ["J01", "J02", "J03"];
+
 export async function buildCaseStudyMarkdown(): Promise<string> {
   const [allTesters, allMeals, allRefills, allSkipped, allDayStatus, allSignups] = await Promise.all([
     listTesters(),
@@ -1104,13 +1111,51 @@ export async function buildCaseStudyMarkdown(): Promise<string> {
     listAllSignups(),
   ]);
 
+  const confirmedTesters = allTesters.filter((t) => CONFIRMED_ALPHA_TESTER_CODES.includes(t.code));
+  const confirmedIds = new Set(confirmedTesters.map((t) => t.id));
+  const windowByTesterId = new Map(
+    confirmedTesters
+      .filter((t) => t.startDate)
+      .map((t) => [t.id, { start: t.startDate as string, end: addDaysIST(t.startDate as string, 6) }])
+  );
+  const inWindow = (testerId: string, dateStr: string) => {
+    const w = windowByTesterId.get(testerId);
+    return !!w && dateStr >= w.start && dateStr <= w.end;
+  };
+
+  const excludedTesters = allTesters.filter((t) => !confirmedIds.has(t.id));
+  const excludedMeals = allMeals.filter((m) => !confirmedIds.has(m.testerId));
+
+  const confirmedMealsAll = allMeals.filter((m) => confirmedIds.has(m.testerId));
+  const meals = confirmedMealsAll.filter((m) => inWindow(m.testerId, m.date));
+  const founderMeals = confirmedMealsAll.filter((m) => !inWindow(m.testerId, m.date));
+
+  const refillDate = (r: (typeof allRefills)[number]) => toIstDateString(r.createdAt);
+  const confirmedRefillsAll = allRefills.filter((r) => confirmedIds.has(r.testerId));
+  const refills = confirmedRefillsAll.filter((r) => inWindow(r.testerId, refillDate(r)));
+  const founderRefills = confirmedRefillsAll.filter((r) => !inWindow(r.testerId, refillDate(r)));
+
+  const confirmedSkippedAll = allSkipped.filter((s) => confirmedIds.has(s.testerId));
+  const skipped = confirmedSkippedAll.filter((s) => inWindow(s.testerId, s.date));
+  const founderSkipped = confirmedSkippedAll.filter((s) => !inWindow(s.testerId, s.date));
+
+  const confirmedDayStatusAll = allDayStatus.filter((d) => confirmedIds.has(d.testerId));
+  const dayStatusRows = confirmedDayStatusAll.filter((d) => inWindow(d.testerId, d.date));
+  const founderDayStatus = confirmedDayStatusAll.filter((d) => !inWindow(d.testerId, d.date));
+
   const lines: string[] = [];
   lines.push("# ThaliLens Alpha — case study data");
   lines.push("");
-  lines.push(`Generated ${todayIST()}. Aggregate numbers only — no names, phone numbers or per-person rows.`);
+  lines.push(
+    `Generated ${todayIST()}. Covers only the ${CONFIRMED_ALPHA_TESTER_CODES.length} confirmed real alpha testers, and only activity inside each one's own 7-day test window (their start date through start date + 6 days). Aggregate numbers only — no names, phone numbers or per-person rows.`
+  );
   lines.push("");
 
   lines.push("## Sign-ups by source");
+  const signupDates = allSignups.map(({ signup }) => toIstDateString(signup.createdAt)).sort();
+  if (signupDates.length > 0) {
+    lines.push(`_Covers sign-ups from ${signupDates[0]} to ${signupDates[signupDates.length - 1]} — real visitors, not filtered to the confirmed testers above._`);
+  }
   const bySrc = new Map<string, number>();
   for (const { signup } of allSignups) {
     const key = signup.src || "(none)";
@@ -1122,7 +1167,7 @@ export async function buildCaseStudyMarkdown(): Promise<string> {
 
   lines.push("## Active testers by day");
   const byDate = new Map<string, Set<string>>();
-  for (const m of allMeals) {
+  for (const m of meals) {
     if (!byDate.has(m.date)) byDate.set(m.date, new Set());
     byDate.get(m.date)!.add(m.testerId);
   }
@@ -1132,44 +1177,55 @@ export async function buildCaseStudyMarkdown(): Promise<string> {
   lines.push("");
 
   lines.push("## Meals logged");
-  lines.push(`- Total: ${allMeals.length}`);
+  lines.push(`- Total: ${meals.length}`);
   const byEntryType = new Map<string, number>();
-  for (const m of allMeals) byEntryType.set(m.entryType, (byEntryType.get(m.entryType) ?? 0) + 1);
+  for (const m of meals) byEntryType.set(m.entryType, (byEntryType.get(m.entryType) ?? 0) + 1);
   for (const [type, count] of byEntryType) lines.push(`- ${type}: ${count}`);
-  lines.push("- sample: not applicable (the alpha test had no sample-meal feature)");
   lines.push("");
 
-  const avgConfidence =
-    allMeals.length > 0 ? allMeals.reduce((s, m) => s + m.confidence, 0) / allMeals.length : null;
+  const avgConfidence = meals.length > 0 ? meals.reduce((s, m) => s + m.confidence, 0) / meals.length : null;
   lines.push("## Confidence");
   lines.push(avgConfidence !== null ? `- Average confidence: ${(avgConfidence * 100).toFixed(1)}%` : "- not tracked (no meals logged)");
-  const withQuestion = allMeals.filter((m) => m.question !== null).length;
+  const withQuestion = meals.filter((m) => m.question !== null).length;
   lines.push(
-    allMeals.length > 0
-      ? `- Share of estimates that asked a question: ${((withQuestion / allMeals.length) * 100).toFixed(1)}% (${withQuestion} of ${allMeals.length})`
+    meals.length > 0
+      ? `- Share of estimates that asked a question: ${((withQuestion / meals.length) * 100).toFixed(1)}% (${withQuestion} of ${meals.length})`
       : "- not tracked (no meals logged)"
   );
   lines.push("");
 
   lines.push("## Refills, skips, fasting, corrections");
-  lines.push(`- Refills added: ${allRefills.length}`);
-  lines.push(`- Meals skipped: ${allSkipped.length}`);
-  const fastingDays = allDayStatus.filter((d) => d.isFasting).length;
+  lines.push(`- Refills added: ${refills.length}`);
+  lines.push(`- Meals skipped: ${skipped.length}`);
+  const fastingDays = dayStatusRows.filter((d) => d.isFasting).length;
   lines.push(`- Fasting days: ${fastingDays}`);
-  const corrections = allMeals.filter((m) => m.corrected).length;
+  const corrections = meals.filter((m) => m.corrected).length;
   lines.push(`- Corrections: ${corrections}`);
   lines.push("");
 
   lines.push("## Reports");
-  const reportsViewed = allDayStatus.filter((d) => d.reportViewedAt !== null).length;
-  lines.push(`- Reports viewed: ${reportsViewed} of ${allDayStatus.length} day-records`);
+  const reportsViewed = dayStatusRows.filter((d) => d.reportViewedAt !== null).length;
+  lines.push(`- Reports viewed: ${reportsViewed} of ${dayStatusRows.length} day-records`);
   lines.push("");
 
   lines.push("## AI cost per estimate");
   lines.push("- not tracked (token usage isn't logged in lib/ai/estimate.ts)");
   lines.push("");
 
-  lines.push(`_Testers in the system at export time: ${allTesters.length} (not broken down further here)._`);
+  lines.push("## Founder testing during build");
+  lines.push(
+    "Activity by the confirmed testers above, outside their own test window — pre/post-test verification, not genuine alpha participation. Counts only:"
+  );
+  lines.push(`- Meals: ${founderMeals.length}`);
+  lines.push(`- Refills: ${founderRefills.length}`);
+  lines.push(`- Skipped-meal records: ${founderSkipped.length}`);
+  lines.push(`- Day-status records: ${founderDayStatus.length}`);
+  lines.push("");
+
+  lines.push("## Excluded test accounts");
+  lines.push("Every tester account other than the confirmed alpha testers above (all from testing the portfolio-demo pivot, not the alpha test). Counts only:");
+  lines.push(`- Accounts excluded: ${excludedTesters.length}`);
+  lines.push(`- Meals excluded: ${excludedMeals.length}`);
 
   return lines.join("\n");
 }
