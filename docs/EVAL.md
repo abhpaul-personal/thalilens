@@ -49,11 +49,21 @@ Record, per run: items recognised, grams, calorie range + best guess, confidence
 
 ## Run-to-run consistency
 
-Item recognition was stable across all three runs on every sample — same dish names, same main ingredients, only minor wording differences (e.g. "toor" vs "yellow lentil" dal, "dal-type" vs "methi/saag" for the thali's greens). Portion-driven numbers also held up reasonably well:
+Item recognition was broadly stable: the main dishes were the same across all three runs of each sample, with differences in wording (e.g. "toor" vs "yellow lentil" dal). It was not identical every time. Run 3 of the dal, paneer and rice plate listed a fourth item, a thin yellow dal, that the other two runs didn't.
 
-- **Poha** was the most consistent: confidence 80–85%, best-guess calories within 260 → 208 (a ~20% spread), the tightest of the five.
-- **Thali**, **dal/paneer/rice**, and **paratha with gravy** (all multi-item plates) swung more: best-guess calories moved by roughly 5–15% run to run, and confidence held steady per sample (70% for thali and paratha, 60% for dal/paneer/rice) rather than drifting.
-- **Protein shake** had the widest *relative* swing in the low range (138–165) despite being the single simplest item, because it's a packaged/branded product the model can't see a label on — it's estimating a drink it can only partly characterize, not a home-cooked dish.
-- A clarifying question (about oil/ghee or shake dilution) was asked in 7 of 15 runs, mostly on the thali, dal/paneer/rice, and protein shake — the items where cooking-fat or made-up-with-water ambiguity most affects calories — and never on poha or the paratha runs.
+Best-guess calories moved more than the item names did. Spread is the highest run minus the lowest, as a share of the lowest.
 
-Net: confidence level was the more stable signal across runs than the exact calorie range: a plate the model called 70% sure stayed close to 70% every run even as the numeric best-guess moved around within its own stated range.
+| Sample | Best guess, lowest to highest | Spread | Confidence | Question asked |
+|---|---|---|---|---|
+| Thali | 825 to 884 kcal | 59 kcal (7%) | 70% | 2 of 3 runs |
+| Protein shake | 193 to 209 kcal | 16 kcal (8%) | 60 to 70% | 3 of 3 runs |
+| Paratha with gravy | 813 to 961 kcal | 148 kcal (18%) | 60 to 70% | never |
+| Dal, paneer and rice | 645 to 765 kcal | 120 kcal (19%) | 60% | 2 of 3 runs |
+| Poha | 208 to 260 kcal | 52 kcal (25%) | 80 to 85% | never |
+
+- The thali was the most consistent in relative terms and the protein shake in absolute terms.
+- Poha had the largest relative swing (25%), even though it is a single dish and the model was most confident about it. The paratha had the largest absolute swing (148 kcal).
+- Confidence stayed within 10 points for every sample, so it was more stable than the calorie figure. High confidence did not mean a stable number, as poha shows.
+- A clarifying question was asked in 7 of 15 runs, on the thali, the dal, paneer and rice plate and the protein shake, and never on the poha or the paratha.
+
+These runs measure consistency only. None of the meals were weighed, so they say nothing about accuracy.
