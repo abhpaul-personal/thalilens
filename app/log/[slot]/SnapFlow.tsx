@@ -11,6 +11,7 @@ import { PrimaryButton } from "@/components/ui/PrimaryButton";
 import { resizeImageToBase64 } from "@/lib/resizeImage";
 import { logMealAction, correctMealAction } from "../actions";
 import { runSampleEstimateAction } from "./sampleActions";
+import { HowThisWorks } from "@/components/HowThisWorks";
 import type { MealEstimate } from "@/lib/ai/estimate";
 import { applyQuestionAnswer, type ResolvedItem } from "@/lib/nutrition";
 import type { SampleMeal } from "@/lib/samples";
@@ -485,18 +486,6 @@ export function SnapFlow({
               </li>
             ))}
           </ul>
-          {breakdown && breakdown.length > 0 && (
-            <div className="flex flex-col gap-1 mb-3 text-[13px] text-ink-2 border-t border-line pt-2">
-              {breakdown.map((b, i) => (
-                <div key={i} className="flex justify-between">
-                  <span>
-                    {b.name} ({Math.round(b.gramsBest)} g){b.unverified ? " · unverified" : ""}
-                  </span>
-                  <span>{b.kcalBest} kcal</span>
-                </div>
-              ))}
-            </div>
-          )}
           <p className="text-[34px] font-bold text-green leading-none">
             {estimate.calories_range[0]} to {estimate.calories_range[1]}
           </p>
@@ -531,6 +520,13 @@ export function SnapFlow({
             </div>
           </div>
         </Card>
+
+        <HowThisWorks
+          breakdown={breakdown}
+          confidence={estimate.confidence}
+          confidenceReasons={estimate.confidence_reasons}
+          question={estimate.question ? { text: estimate.question.text } : null}
+        />
 
         <div className="flex flex-col gap-2">
           <p className="text-[15px] font-semibold">Was this about right?</p>
