@@ -11,7 +11,7 @@ export default function LinkNeeded() {
         <p className="text-[15px] text-ink-2">
           Open ThaliLens with the personal link the ThaliLens team sent you.
           It looks like{" "}
-          <code className="text-[13px]">thalilens-alpha.vercel.app/t/</code>{" "}
+          <code className="text-[13px]">thalilens.vercel.app/t/</code>{" "}
           followed by a code.
         </p>
       </Card>
