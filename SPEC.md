@@ -1,8 +1,8 @@
-# ThaliLens Alpha: build spec for Claude Code
+# ThaliLens: build spec for Claude Code
 
-Version 0.19, 9 December 2026 (the ThaliLens logo: favicon, home-screen icons and web app manifest, plus the colour icon next to the wordmark in the top bar, admin sidebar, `/join` and the welcome screen; and the previous update's navigation — a tester bottom/top bar with a time-based Snap suggestion and an unlocked-report badge, an admin sidebar/phone bar with action badges, new A10 Spot checks and A11 Requests pages — plus the "Your week" calendar, late logging, skipping meals, fasting days, "my usual meals", and `/join` optional fields with an anonymous funnel counter). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
+Version 0.20, 16 December 2026 (the 7-day alpha test closed without reaching its pass marks — see section 14 — and the app was rebuilt as a permanent public portfolio demo: no more testers, sign-ups, payments, or multi-day commitment. Sections 1, 4's T0/T1/T8, and 5's removed admin screens below are kept for the record and marked **ARCHIVED** — they describe the discontinued alpha test, not what's live today. See section 14, "Portfolio demo," for what the app actually does now). AI model: Claude Haiku 5.5. Owner: Abhijit Paul, Product Builder.
 
-## 1. What this is
+## 1. What this is — **ARCHIVED, describes the discontinued alpha test, see section 14**
 
 ThaliLens Alpha is a mobile-first web app, opened from a personal link, used by up to 40 adult testers who can join any time in December 2026 via a public sign-up page or an admin-created link. Each tester gets their own 7-day window starting from their own `start_date` — not one shared calendar week — so "day 3 of 7" always means that tester's own third day. Sign-ups run from 11 through 24 December so every tester's 7 days (plus a day-8 survey) finish by 1 January. It is not the real app. It exists to answer four questions:
 
@@ -135,7 +135,7 @@ Reference: `design/navigation-mockup.html` (layout, labels, colours and states �
 
 Keep every screen to one clear job, large tap targets (at least 48 px), text at least 17 px, and one primary button.
 
-### T0 Sign-up (`/join`, public, no admin needed) — see also A9
+### T0 Sign-up (`/join`, public, no admin needed) — see also A9 — **ARCHIVED, see section 14**
 - Subtitle: `Your 7 days start whenever you join in December. A web link, nothing to install, about a minute per meal.`
 - Fields, all required except "How did you hear about it?" and "Who shared it with you?":
   - First name
@@ -153,7 +153,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - **Missing-info card (Today):** a tester whose sign-up predates these fields (for example `J01`, who joined before WhatsApp number and age band were collected) sees a card at the top of Today asking just for whatever's missing between WhatsApp number and age band, with a Save button; it disappears once both are filled in. Only shown to testers who have a sign-up row at all — a tester created directly by the admin (A1) never went through `/join` and never sees this card.
 - **Thank-you page (`/join/done`):** shows the tester's own personal link with a Copy button and this exact text: `This is your personal ThaliLens link. Save it or add ThaliLens to your home screen. Abhijit will also send it to you on WhatsApp.` A button `Open ThaliLens` then opens their link (`/t/<token>`), which signs them in and continues straight to T1 consent — the tester is signed in immediately, there is no admin review step in between (A9 is a tracking log, not a gate; see A9 below).
 
-### T1 Welcome and consent (first visit only)
+### T1 Welcome and consent (first visit only) — **ARCHIVED, see section 14**
 - Title: `Welcome to ThaliLens Alpha`
 - The alpha and beta line from section 1.
 - Consent points, each on its own line:
@@ -249,7 +249,7 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Footer: `Estimates for general wellness, not medical advice. Check with a doctor before making medical decisions.` plus the alpha and beta line.
 - A `Share` button that copies a plain-text version (for testers who want to send it to family).
 
-### T8 Set-day cards
+### T8 Set-day cards — **ARCHIVED, see section 14**
 - All three cards below trigger on a day relative to each tester's own `start_date` (day 3, day 6, day 8), not a fixed calendar date — so a tester who joins on 20 December gets their dinner checks on 22 and 25 December, not 13 and 16. The admin can still preview any of these cards for a tester via the existing admin-only date override, same mechanism as the refill and report testing aids.
 - **Dinner check (day 3 and day 6 of the tester's own window):** after a dinner is logged, or after 21:00 if not, show `Quick check: what exactly did you have at dinner?` with number fields for rotis, katoris of dal, katoris of sabzi, katoris of rice, spoons of ghee or oil, and a free text box. Store it against that day's dinner. Per-unit kcal values live in `config/portions.json`, editable without a code change. If dinner was never logged at all, the check still fires at 21:00 and the counts are saved with no linked meal — A4 shows "no meal logged" instead of a range for that row.
 - **Founding offer (day 6 of the tester's own window, shown once, can be dismissed):**
@@ -268,7 +268,9 @@ Keep every screen to one clear job, large tap targets (at least 48 px), text at 
 - Name and age band, what ThaliLens Alpha is, the alpha and beta line, how estimates work (ICMR-NIN targets, Indian Food Composition Tables, confidence), a "My usual meals" card (same chips as T2 setup, editable any time), read-only daily targets, an always-visible add-to-home-screen help card, a contact line to message Abhijit on WhatsApp, and `Delete my data` which sends a request to the admin.
 - "Sends a request to the admin" is a note on the tester's own events, surfaced as a "Data deletion requests" card on A1 — not a new table, since an event (already tester-scoped and in the delete batch) is enough to record a request and its handling.
 
-## 5. Admin screens
+## 5. Admin screens — **ARCHIVED navigation, see section 14**
+
+The grouped sidebar/bottom-bar navigation described below (and in section 3c) is gone — the public demo's admin nav is just three flat links: Demo accounts (`/admin`), Spot checks, Results (section 14). Every page below still exists, still works, and is still reachable by its direct URL; only the navigation changed. A1 (create/manage a tester, pause, delete) moved verbatim to the unlinked `/admin/testers`; `/admin` itself now shows the public demo's own tester list instead (section 14).
 
 Navigated via the sidebar (768 px and up) or bottom bar plus `More` (under 768 px) described in section 3c, grouped Daily (A2 Board, A9 Sign-ups, A7 Tester reports), Checks (A4 Dinner checks, A5 Deposits, A10 Spot checks), Overview (A6 Results, A1 Testers, A11 Requests).
 
@@ -465,3 +467,21 @@ The alpha has no reminder system of its own — it relies on the 21:30 report pr
 ## 13. Out of scope for the alpha
 
 Native apps, push notifications, payments inside the app, WhatsApp integration, kids mode, Hindi interface, trends beyond today, barcode scanning, wearable sync.
+
+## 14. Portfolio demo (what's actually live today)
+
+The 7-day alpha test (sections 1, 4's T0/T1/T8, parts of 5) didn't get traction — testers didn't keep logging meals for a week — and was closed rather than continued. ThaliLens is now a permanent public portfolio demo: a B2C AI product case study anyone can try in one to two minutes, with no real users, no WhatsApp collection, no payments, and no multi-day commitment.
+
+- **Landing page (`/`):** logo, pitch, subtitle, three feature blocks, three routes — Try the demo, watch the 60-second video, read the case study (`NEXT_PUBLIC_CASE_STUDY_URL`, hidden if unset) — a "What happened" section, a "How it was built" section, and a footer with a LinkedIn link and the line `Demo only. Not medical advice. Photos are never stored.`
+- **Demo accounts:** "Try the demo" creates a tester with code `DEMO-xxxxxx` (the prefix, not a schema flag, is what the 7-day cleanup cron keys off) and `start_date = today − 4 days`, reusing the existing week-calendar machinery unchanged so a 5-tile seeded week renders correctly with zero other code changes. Setup is two taps (age band, then goal) via `app/setup/SetupForm.tsx`; `lib/demoSeed.ts` then seeds 5 days of realistic meals built from the real food table (no model call) in a deliberate mix — fully logged, a late dinner, a skipped snack, a full fasting day, and today partially logged. The daily report is always unlocked (no 9:30pm wait — there's no one left for that cutoff to mean anything for). "Reset demo" and "Delete my demo data" (`/about`) are immediate and self-serve; a daily cron (`/api/cron/demo-cleanup`) deletes any `DEMO-%` tester older than 7 days regardless. A first-visit notice states the 7-day deletion and no-photo-storage facts up front.
+- **Laptop presentation (`components/ui/Screen.tsx`, ≥768px):** a 390×780 phone-frame plus a "What you're seeing" side panel, with path-based (and a shared `?how=1` override) text matching what's on the phone; under 768px, the same text is reachable via a "What am I seeing?" bottom sheet. Admin routes are excluded from this treatment.
+- **Sample meals:** 5 real, EXIF-stripped sample photos (`public/samples/`, `lib/samples.ts`) tappable in Snap, running the real estimator (`lib/ai/estimate.ts`) and caching each result 24h in `sample_estimate_cache` (not tester-scoped, same precedent as `digest_log`) so repeat taps are instant and never re-call the model.
+- **Guided tour:** a lightweight, query-param-driven overlay (`components/GuidedTour.tsx`) offered once after setup, walking Today → Snap → Week in under a minute, Skip/Next throughout, ending with a case-study link.
+- **"How this works" (`components/HowThisWorks.tsx`):** a collapsed-by-default section on the estimate and meal-detail screens — per-item grams/kcal/source, the confidence and its reasons, and the question asked (with the answer picked), if any.
+- **Cost and abuse limits (`/api/estimate`):** 15 real model calls per tester per day, 300 per day globally, 20 per day per IP, each over-limit call returning `Demo limit reached for today, try a sample meal`. Cached sample taps never call this route, so they keep working past any cap.
+- **Admin:** trimmed to three nav links — Demo accounts (`/admin`, a simple overview with a manual delete), Spot checks, Results. Every other admin page from section 5 (board, sign-ups, dinner checks, deposits, requests, tester detail, reports) still exists and works, just unlinked, reachable by direct URL.
+- **AI evidence:** `docs/AI_DECISIONS.md` (grounded in the real code — why recognition is split from calorie math, confidence thresholds, photo handling), `docs/EVAL.md` (a runbook, and once run against the live deploy, results, for the 5 sample estimates' run-to-run consistency), `docs/screenshots/` (via `scripts/screenshots.ts`, a Playwright script run against the live deploy).
+
+## 15. Outcome
+
+The alpha test's real, anonymized, aggregate-only usage data is in `docs/CASE_STUDY_DATA.md`. No per-tester rows, names, or contact details — sign-ups by source, active-testers-by-day, meal counts by entry type, average confidence, question-asked rate, refills, skips/fasting counts, corrections, and report-view rate, with AI cost per estimate noted as "not tracked" where token usage was never logged.

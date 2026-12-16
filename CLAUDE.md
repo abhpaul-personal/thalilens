@@ -1,6 +1,8 @@
-# ThaliLens Alpha
+# ThaliLens
 
-The full spec is in SPEC.md. Read it before any work.
+The full spec is in SPEC.md (section 14 for what's actually live — the alpha test closed and the app is now a permanent public portfolio demo). Read it before any work.
+
+This is now a public-facing portfolio piece, not a managed product with real users. Keep it cheap, fast, and honest: no invented users, metrics, or test results anywhere in code, docs, or copy — if a number isn't real, say it's not tracked rather than making one up (see `docs/EVAL.md` for the pattern). Watch AI/infra cost (the per-tester/global/per-IP limits in `app/api/estimate/route.ts` exist for this reason) and keep the demo self-service — nothing should ever need Abhijit personally to act on a tester's behalf.
 
 Rules:
 - Build one step at a time (B1 to B5 in SPEC.md section 10). Stop at the end of each step and wait for my OK.
