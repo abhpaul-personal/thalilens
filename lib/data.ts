@@ -1065,6 +1065,31 @@ export async function listAllDayStatus() {
   return db.select().from(dayStatus);
 }
 
+// A per-tester row for the admin to eyeball and confirm before the case
+// study's own filtering is decided — which testers are real alpha
+// participants vs. founder/test/demo activity. No names or phone numbers:
+// just code, dates, source tag, and a meal count.
+export async function buildTesterSummaryForCaseStudy(): Promise<
+  { code: string; createdAt: string; startDate: string | null; src: string | null; mealCount: number }[]
+> {
+  const [allTesters, allMeals, allSignups] = await Promise.all([
+    listTesters(),
+    listAllMeals(),
+    listAllSignups(),
+  ]);
+  const srcByTesterId = new Map(allSignups.map(({ signup }) => [signup.testerId, signup.src]));
+  const mealCountByTesterId = new Map<string, number>();
+  for (const m of allMeals) mealCountByTesterId.set(m.testerId, (mealCountByTesterId.get(m.testerId) ?? 0) + 1);
+
+  return allTesters.map((t) => ({
+    code: t.code,
+    createdAt: t.createdAt.toISOString().slice(0, 10),
+    startDate: t.startDate,
+    src: srcByTesterId.get(t.id) ?? null,
+    mealCount: mealCountByTesterId.get(t.id) ?? 0,
+  }));
+}
+
 // Part 1.3: real, aggregate-only numbers for docs/CASE_STUDY_DATA.md — no
 // names, phone numbers or per-person rows. Rendered by /admin/case-study
 // since this sandbox can't reach the production database directly; the
