@@ -595,6 +595,23 @@ export async function listEventsByNameOnDate(
     .where(and(eq(events.name, name), gte(events.at, range.start), lt(events.at, range.end)));
 }
 
+// Part 9: counts today's real (non-cached-sample) estimate calls, for the
+// per-tester, global and per-IP caps in app/api/estimate/route.ts. Volume
+// is small enough for a demo that filtering tester/IP in JS, rather than a
+// jsonb query, is simplest.
+export async function countEstimateCallsToday(range: { start: Date; end: Date }, testerId: string, ip: string) {
+  const rows = await listEventsByNameOnDate("estimate_called", range);
+  let global = 0;
+  let tester = 0;
+  let perIp = 0;
+  for (const row of rows) {
+    global++;
+    if (row.testerId === testerId) tester++;
+    if ((row.props as { ip?: string } | null)?.ip === ip) perIp++;
+  }
+  return { global, tester, perIp };
+}
+
 // --- T8 dinner check / A4 (B5) ---
 
 export async function getDinnerCheckForDate(testerId: string, date: string) {
